@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Condicional — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="topbar">
+    <div class="brand">Cond<em>icional</em></div>
+    <span class="admin-badge">Admin</span>
+    <button class="nb on" onclick="go('dashboard')">Dashboard</button>
+    <button class="nb" onclick="go('equipe')">Equipe</button>
+    <button class="nb" onclick="go('relatorios')">Relatórios</button>
+    <button class="nb" onclick="go('estoque')">Estoque</button>
+    <div class="spacer"></div>
+    <div class="user-pill">
+      <div class="ava-sm" id="admin-ava">AD</div>
+      <span id="admin-nome">Admin</span>
+    </div>
+    <button class="btn-logout" onclick="logout()">Sair</button>
+  </nav>
+  <main class="main">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div id="s-dashboard" class="screen on">
+      <div class="hrow">
+        <p class="pg-title">Visão geral</p>
+        <span id="dash-date" style="font-size:13px;color:var(--text2);"></span>
+      </div>
+      <div class="mg mg4" id="dash-metrics"></div>
+
+      <div class="mg mg2">
+        <div>
+          <p class="sec-label">Condicionais abertas por vendedora</p>
+          <div class="card-flush" style="padding:4px 0">
+            <div id="dash-abertas"></div>
+          </div>
+        </div>
+        <div>
+          <p class="sec-label">Resumo de hoje</p>
+          <div class="card-flush" style="padding:4px 0">
+            <div id="dash-hoje"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="sec-label">Atividade recente</p>
+      <div class="card-flush" style="padding:4px 0">
+        <div id="dash-recente"></div>
+      </div>
+    </div>
+
+    <!-- ══ EQUIPE ══ -->
+    <div id="s-equipe" class="screen">
+      <div class="hrow">
+        <p class="pg-title">Equipe</p>
+        <button class="btn btn-p btn-sm" onclick="openModal('modal-user')">+ Novo usuário</button>
+      </div>
+
+      <div class="tabs" id="eq-tabs">
+        <div class="tab on" onclick="eqTab('todos',this)">Todos</div>
+        <div class="tab" onclick="eqTab('vendedora',this)">Vendedoras</div>
+        <div class="tab" onclick="eqTab('montadora',this)">Montadoras</div>
+        <div class="tab" onclick="eqTab('financeiro',this)">Financeiro</div>
+        <div class="tab" onclick="eqTab('entregador',this)">Entregador</div>
+      </div>
+
+      <div class="card-flush" style="padding:4px 0" id="equipe-lista"></div>
+    </div>
+
+    <!-- ══ RELATÓRIOS ══ -->
+    <div id="s-relatorios" class="screen">
+      <p class="pg-title">Relatórios</p>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="frow3">
+          <div>
+            <label>Período — início</label>
+            <input type="date" id="rel-from" style="margin-bottom:0;">
+          </div>
+          <div>
+            <label>Período — fim</label>
+            <input type="date" id="rel-to" style="margin-bottom:0;">
+          </div>
+          <div>
+            <label>Vendedora</label>
+            <select id="rel-vend" style="margin-bottom:0;"><option value="">Todas</option></select>
+          </div>
+        </div>
+        <button class="btn btn-p btn-sm" style="margin-top:4px;" onclick="renderRelatorios()">Gerar relatório</button>
+      </div>
+
+      <div id="rel-content"></div>
+    </div>
+
+    <!-- ══ ESTOQUE ══ -->
+    <div id="s-estoque" class="screen">
+      <div class="hrow">
+        <p class="pg-title">Estoque geral</p>
+        <a href="app.html" class="btn btn-sm">Gerenciar estoque ↗</a>
+      </div>
+      <div class="alert alert-info" style="margin-bottom:16px;">
+        ℹ️ O estoque é compartilhado por toda a equipe. Para gerenciar peças, acesse o App de Vendas.
+      </div>
+      <div id="admin-estoque-content"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL: USUÁRIO -->
+<div class="modal-bg" id="modal-user">
+  <div class="modal">
+    <div class="modal-title" id="modal-user-title">Novo usuário</div>
+    <div class="frow">
+      <div><label>Nome completo</label><input type="text" id="u-nome" placeholder="Maria Silva"></div>
+      <div><label>Login (usuário)</label><input type="text" id="u-user" placeholder="maria.silva" autocapitalize="none"></div>
+    </div>
+    <div class="frow">
+      <div><label>Senha</label><input type="password" id="u-pass" placeholder="mínimo 6 caracteres"></div>
+      <div>
+        <label>Função</label>
+        <select id="u-role">
+          <option value="vendedora">Vendedora</option>
+          <option value="montadora">Montadora</option>
+          <option value="financeiro">Financeiro</option>
+          <option value="entregador">Entregador</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+    </div>
+    <label>Status</label>
+    <select id="u-ativo">
+      <option value="true">Ativo</option>
+      <option value="false">Inativo</option>
+    </select>
+    <input type="hidden" id="u-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarUser()">Salvar</button>
+      <button class="btn" onclick="closeModal('modal-user')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRMAR DELETE -->
+<div class="modal-bg" id="modal-confirm">
+  <div class="modal" style="max-width:360px;text-align:center;">
+    <div style="font-size:32px;margin-bottom:12px;">⚠️</div>
+    <div class="modal-title" style="text-align:center;" id="confirm-title">Confirmar ação</div>
+    <p id="confirm-msg" style="font-size:14px;color:var(--text2);margin-bottom:20px;"></p>
+    <div class="modal-footer" style="justify-content:center;">
+      <button class="btn btn-r" id="confirm-ok">Confirmar</button>
+      <button class="btn" onclick="closeModal('modal-confirm')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script src="admin.js"></script>
+</body>
+</html>

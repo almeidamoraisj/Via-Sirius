@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Condicional — App de Vendas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <span class="brand">Cond<em>icional</em></span>
+  <button class="nb on" onclick="go('dashboard')">Painel</button>
+  <button class="nb" onclick="go('estoque')">Estoque</button>
+  <button class="nb" onclick="go('clientes')">Clientes</button>
+  <button class="nb" onclick="go('condicional')">+ Nova</button>
+  <button class="nb" onclick="go('gerenciar')">Condicionais</button>
+  <button class="nb" onclick="go('ia')">IA ✦</button>
+  <div style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);">
+    <div id="app-ava" style="width:30px;height:30px;border-radius:50%;background:var(--green-bg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--green-text);flex-shrink:0;">?</div>
+    <span id="app-nome" style="white-space:nowrap;max-width:100px;overflow:hidden;text-overflow:ellipsis;"></span>
+  </div>
+  <button onclick="logout()" style="padding:6px 13px;border-radius:10px;border:0.5px solid rgba(0,0,0,0.16);background:transparent;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;color:#6A6960;transition:all 0.13s;" onmouseover="this.style.background='#FDEAEA';this.style.color='#7A1F1F'" onmouseout="this.style.background='transparent';this.style.color='#6A6960'">Sair</button>
+</nav>
+
+<main class="main">
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<div id="s-dashboard" class="screen on">
+  <p class="pg-title">Painel geral</p>
+  <div id="dash-alerts"></div>
+  <div class="mg mg4" id="dash-metrics"></div>
+  <div class="mg mg2">
+    <div>
+      <p class="sec-label">Condicionais abertas</p>
+      <div class="card-flush" style="padding:0 4px"><div id="dash-abertas"><div class="empty">Nenhuma</div></div></div>
+    </div>
+    <div>
+      <p class="sec-label">Estoque crítico</p>
+      <div class="card-flush" style="padding:0 4px"><div id="dash-critico"><div class="empty">Tudo ok</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ESTOQUE ══════════ -->
+<div id="s-estoque" class="screen">
+  <div class="hrow">
+    <p class="pg-title">Estoque</p>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-sm" onclick="openModal('modal-entrada')">+ Entrada</button>
+      <button class="btn btn-p btn-sm" onclick="openModal('modal-peca')">+ Nova peça</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on" onclick="estoqueTab('grid',this)">Catálogo</div>
+    <div class="tab" onclick="estoqueTab('tabela',this)">Tabela</div>
+    <div class="tab" onclick="estoqueTab('historico',this)">Movimentações</div>
+  </div>
+
+  <div class="search-wrap">
+    <svg class="search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="search" id="estoque-search" placeholder="Buscar por nome, código, categoria…" oninput="renderEstoque()">
+  </div>
+
+  <div id="estoque-grid"></div>
+  <div id="estoque-tabela" style="display:none"></div>
+  <div id="estoque-historico" style="display:none"></div>
+</div>
+
+<!-- ══════════ CLIENTES ══════════ -->
+<div id="s-clientes" class="screen">
+  <div class="hrow">
+    <p class="pg-title">Clientes</p>
+    <button class="btn btn-p btn-sm" onclick="openModal('modal-cliente')">+ Nova cliente</button>
+  </div>
+  <div class="search-wrap">
+    <svg class="search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="search" id="cliente-search" placeholder="Buscar cliente…" oninput="renderClientes()">
+  </div>
+  <div class="card-flush" style="padding:0 4px"><div id="lista-clientes"><div class="empty">Nenhuma cliente cadastrada.</div></div></div>
+</div>
+
+<!-- ══════════ PERFIL CLIENTE ══════════ -->
+<div id="s-perfil" class="screen">
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;">
+    <button class="btn btn-sm" onclick="go('clientes')">← Voltar</button>
+    <p class="pg-title" style="margin:0" id="perfil-nome">Perfil</p>
+  </div>
+  <div id="perfil-body"></div>
+</div>
+
+<!-- ══════════ CONDICIONAL ══════════ -->
+<div id="s-condicional" class="screen">
+  <p class="pg-title">Nova condicional</p>
+  <div class="card">
+    <label>Cliente</label>
+    <select id="c-cliente" onchange="onClienteChange()"><option value="">Selecione</option></select>
+    <div id="c-mini" style="display:none;margin-top:-8px;margin-bottom:14px;"></div>
+
+    <label>Data de envio</label>
+    <input type="date" id="c-data">
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <label style="margin:0">Peças a enviar</label>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" onclick="openCatalogoPicker()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Catálogo
+        </button>
+        <button class="btn btn-g btn-sm" onclick="toggleScanner()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3M18 21h3M12 3v3M12 9v3M12 15v3M3 12h3M9 12h3"/></svg>
+          Escanear
+        </button>
+      </div>
+    </div>
+
+    <!-- scanner inline -->
+    <div id="scanner-box" style="display:none;">
+      <div class="scan-wrap">
+        <div class="scan-topbar">
+          <span class="scan-topbar-title">Leitor de código</span>
+          <span class="scan-status" id="scan-st">Aguardando câmera…</span>
+        </div>
+        <div id="scan-viewport">
+          <video id="scan-video" autoplay muted playsinline></video>
+          <div class="scan-line"></div>
+          <div class="scan-corners"><div class="sc tl"></div><div class="sc tr"></div><div class="sc bl"></div><div class="sc br"></div></div>
+        </div>
+        <div class="scan-bottom">
+          <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">Ou insira o código manualmente:</p>
+          <div class="mrow">
+            <input type="text" id="manual-bc" placeholder="Ex: 7891234567890" autocomplete="off">
+            <button class="btn btn-p btn-sm" onclick="processManual()">Buscar</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-sm" style="margin-bottom:14px;" onclick="closeScanner()">Fechar scanner</button>
+    </div>
+
+    <!-- resultado de scan não encontrado -->
+    <div id="scan-notfound" style="display:none;" class="alert alert-warn">
+      Peça com código <strong id="scan-notfound-code"></strong> não encontrada no estoque.
+      <button class="btn btn-xs btn-sm" style="margin-left:auto;" onclick="openModal('modal-peca')">Cadastrar agora</button>
+    </div>
+
+    <div id="c-pecas-lista" style="margin-bottom:10px;"></div>
+
+    <label>Estilos predominantes</label>
+    <div class="chips" id="c-estilos">
+      <div class="chip" onclick="tc(this)">Casual</div>
+      <div class="chip" onclick="tc(this)">Social</div>
+      <div class="chip" onclick="tc(this)">Festa</div>
+      <div class="chip" onclick="tc(this)">Trabalho</div>
+      <div class="chip" onclick="tc(this)">Esporte</div>
+    </div>
+
+    <label>Status</label>
+    <select id="c-status" onchange="onStatusChange()">
+      <option value="aberta">Aberta (aguardando retorno)</option>
+      <option value="parcial">Parcialmente comprada</option>
+      <option value="comprada">Totalmente comprada</option>
+      <option value="devolvida">Devolvida sem compra</option>
+    </select>
+
+    <div id="c-retorno" style="display:none;">
+      <label>Peças que a cliente ficou (uma por linha)</label>
+      <textarea id="c-ficaram" rows="3" placeholder="Blusa floral P&#10;Vestido social M"></textarea>
+    </div>
+
+    <button class="btn btn-p" onclick="salvarCondicional()">Salvar condicional</button>
+  </div>
+</div>
+
+<!-- ══════════ GERENCIAR CONDICIONAIS ══════════ -->
+<div id="s-gerenciar" class="screen">
+  <div class="hrow">
+    <p class="pg-title">Condicionais</p>
+    <button class="btn btn-p btn-sm" onclick="go('condicional')">+ Nova condicional</button>
+  </div>
+
+  <!-- métricas rápidas -->
+  <div class="mg mg4" id="ger-metrics"></div>
+
+  <div class="tabs" id="ger-tabs">
+    <div class="tab on"  onclick="gerTab('ativas',this)">Ativas</div>
+    <div class="tab"     onclick="gerTab('finalizadas',this)">Finalizadas</div>
+    <div class="tab"     onclick="gerTab('todas',this)">Todas</div>
+  </div>
+
+  <div class="search-wrap">
+    <svg class="search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="search" id="ger-search" placeholder="Buscar por cliente, data…" oninput="renderGerenciar()">
+  </div>
+
+  <div id="ger-lista"></div>
+</div>
+
+<!-- ══════════ DETALHE CONDICIONAL ══════════ -->
+<div id="s-detalhe-cond" class="screen">
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;">
+    <button class="btn btn-sm" onclick="go('gerenciar')">← Voltar</button>
+    <p class="pg-title" style="margin:0">Detalhe da condicional</p>
+  </div>
+  <div id="detalhe-body"></div>
+</div>
+
+<!-- ══════════ IA ══════════ -->
+<div id="s-ia" class="screen">
+  <p class="pg-title">Sugestão inteligente ✦</p>
+  <div class="card" style="margin-bottom:14px;">
+    <label>Selecione a cliente</label>
+    <select id="ia-cliente" onchange="onIACliente()" style="margin-bottom:0"><option value="">Escolha para ver sugestões</option></select>
+    <div id="ia-perfil" style="display:none;margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border);font-size:13px;color:var(--text2);"></div>
+  </div>
+  <div id="ia-area" style="display:none;">
+    <div class="ia-box">
+      <div class="ia-hdr"><div class="ia-dot"></div><span id="ia-st">Analisando…</span></div>
+      <div class="prog"><div class="prog-fill" id="ia-prog"></div></div>
+      <div id="ia-analise" style="font-size:14px;color:var(--text2);line-height:1.6;"></div>
+    </div>
+    <p class="sec-label">Peças recomendadas do seu estoque</p>
+    <div id="ia-sugs"></div>
+  </div>
+  <div id="ia-empty"><div class="empty">Selecione uma cliente para a IA analisar o histórico e recomendar peças do seu estoque atual.</div></div>
+</div>
+
+</main>
+</div>
+
+<!-- ══════════ MODAL: NOVA PEÇA / EDITAR ══════════ -->
+<div class="modal-bg" id="modal-peca">
+  <div class="modal">
+    <div class="modal-title" id="modal-peca-title">Nova peça no estoque</div>
+
+    <!-- foto -->
+    <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:16px;">
+      <div>
+        <label>Foto da peça</label>
+        <div class="photo-zone" id="pz" onclick="document.getElementById('photo-file').click()">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Adicionar foto</span>
+          <div class="photo-overlay">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Trocar foto</span>
+          </div>
+        </div>
+        <input type="file" id="photo-file" class="photo-input" accept="image/*" capture="environment" onchange="onPhotoSelect(event)">
+        <div class="photo-actions">
+          <button class="btn btn-xs" onclick="document.getElementById('photo-file').removeAttribute('capture');document.getElementById('photo-file').click()">Upload</button>
+          <button class="btn btn-xs" onclick="setCapture();document.getElementById('photo-file').click()">Câmera</button>
+          <button class="btn btn-xs" onclick="clearPhoto()" id="btn-clear-photo" style="display:none">Remover</button>
+        </div>
+      </div>
+      <div style="flex:1">
+        <label>Código de barras</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="p-barcode" placeholder="Ex: 7891234567890" style="font-family:'DM Mono',monospace;margin-bottom:0;flex:1">
+          <button class="btn btn-sm btn-g" onclick="openBarcodeScanner()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3M18 21h3M12 3v3M12 9v3M12 15v3M3 12h3M9 12h3"/></svg>
+          </button>
+        </div>
+        <!-- mini scanner for barcode in product form -->
+        <div id="modal-scanner-box" style="display:none;margin-top:8px;">
+          <div class="scan-wrap">
+            <div class="scan-topbar" style="padding:8px 12px;">
+              <span class="scan-topbar-title" style="font-size:13px;">Escanear código</span>
+              <span class="scan-status" id="modal-scan-st">…</span>
+            </div>
+            <div id="modal-scan-viewport" style="height:160px;background:#0e0e0e;position:relative;">
+              <video id="modal-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
+              <div class="scan-line"></div>
+              <div class="scan-corners"><div class="sc tl"></div><div class="sc tr"></div><div class="sc bl"></div><div class="sc br"></div></div>
+            </div>
+          </div>
+          <button class="btn btn-xs" onclick="closeModalScanner()" style="margin-top:6px;margin-bottom:8px;">Fechar</button>
+        </div>
+        <div style="margin-top:8px;">
+          <label>Nome da peça</label>
+          <input type="text" id="p-nome" placeholder="Ex: Blusa floral manga longa" style="margin-bottom:0;">
+        </div>
+      </div>
+    </div>
+
+    <div class="frow">
+      <div><label>Categoria / estilo</label>
+        <select id="p-cat"><option value="">—</option><option>Casual</option><option>Social</option><option>Festa</option><option>Trabalho</option><option>Esporte</option><option>Boho</option><option>Minimalista</option><option>Plus size</option></select>
+      </div>
+      <div><label>Preço de venda (R$)</label><input type="number" id="p-preco" placeholder="0,00" min="0" step="0.01"></div>
+    </div>
+    <div class="frow3">
+      <div><label>Tamanho</label>
+        <select id="p-tam"><option value="">—</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XGG</option><option>Único</option><option>34</option><option>36</option><option>38</option><option>40</option><option>42</option><option>44</option><option>46</option><option>48</option></select>
+      </div>
+      <div><label>Quantidade em estoque</label><input type="number" id="p-qtd" value="1" min="0" step="1"></div>
+      <div><label>Mínimo (alerta baixo)</label><input type="number" id="p-min" value="2" min="0" step="1"></div>
+    </div>
+    <label>Cor / descrição adicional</label>
+    <input type="text" id="p-cor" placeholder="Ex: Rosê, floral estampado">
+    <input type="hidden" id="p-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarPeca()">Salvar peça</button>
+      <button class="btn" onclick="closeModal('modal-peca')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: ENTRADA DE ESTOQUE ══════════ -->
+<div class="modal-bg" id="modal-entrada">
+  <div class="modal">
+    <div class="modal-title">Entrada de estoque</div>
+    <label>Peça</label>
+    <select id="ent-peca" style="margin-bottom:14px;"><option value="">Selecione</option></select>
+    <div class="frow">
+      <div><label>Quantidade a adicionar</label><input type="number" id="ent-qtd" value="1" min="1"></div>
+      <div><label>Data da entrada</label><input type="date" id="ent-data"></div>
+    </div>
+    <label>Observação (opcional)</label>
+    <input type="text" id="ent-obs" placeholder="Ex: Compra de fornecedor, devolução…">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarEntrada()">Confirmar entrada</button>
+      <button class="btn" onclick="closeModal('modal-entrada')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: CLIENTE ══════════ -->
+<div class="modal-bg" id="modal-cliente">
+  <div class="modal">
+    <div class="modal-title">Cadastrar cliente</div>
+    <div class="frow">
+      <div><label>Nome completo</label><input type="text" id="cl-nome" placeholder="Maria Silva"></div>
+      <div><label>Telefone / WhatsApp</label><input type="text" id="cl-tel" placeholder="(64) 99999-0000"></div>
+    </div>
+    <div class="frow">
+      <div><label>Tamanho de roupa</label>
+        <select id="cl-tam"><option value="">—</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XGG</option></select>
+      </div>
+      <div><label>Modelagem preferida</label>
+        <select id="cl-model"><option value="">—</option><option>Slim / Justo</option><option>Regular</option><option>Loose / Folgado</option><option>Variado</option></select>
+      </div>
+    </div>
+    <div class="frow">
+      <div><label>Faixa de preço aceita</label>
+        <select id="cl-preco"><option value="">—</option><option>Até R$100</option><option>R$100–200</option><option>R$200–400</option><option>Acima de R$400</option></select>
+      </div>
+      <div><!-- spacer --></div>
+    </div>
+    <label>Estilos favoritos</label>
+    <div class="chips" id="cl-estilos">
+      <div class="chip" onclick="tc(this)">Casual</div><div class="chip" onclick="tc(this)">Social</div>
+      <div class="chip" onclick="tc(this)">Festa</div><div class="chip" onclick="tc(this)">Trabalho</div>
+      <div class="chip" onclick="tc(this)">Esporte</div><div class="chip" onclick="tc(this)">Boho</div>
+      <div class="chip" onclick="tc(this)">Minimalista</div><div class="chip" onclick="tc(this)">Plus size</div>
+    </div>
+    <label>Observações</label>
+    <textarea id="cl-obs" rows="2" placeholder="Prefere cores neutras, evita sintéticos…"></textarea>
+    <input type="hidden" id="cl-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarCliente()">Salvar</button>
+      <button class="btn" onclick="closeModal('modal-cliente')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: DETALHE PEÇA (ao escanear) ══════════ -->
+<div class="modal-bg" id="modal-add-peca">
+  <div class="modal">
+    <div class="modal-title" id="map-title">Adicionar peça à condicional</div>
+    <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:16px;" id="map-preview"></div>
+    <input type="hidden" id="map-pid">
+    <label>Quantidade a enviar</label>
+    <input type="number" id="map-qtd" value="1" min="1">
+    <p style="font-size:13px;color:var(--text2);" id="map-disp"></p>
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="confirmarAddPeca()">Adicionar</button>
+      <button class="btn" onclick="closeModal('modal-add-peca')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: EDITAR CONDICIONAL ══════════ -->
+<div class="modal-bg" id="modal-editar-cond">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-title">Atualizar condicional</div>
+
+    <div id="ec-info" style="margin-bottom:16px;padding:12px 14px;background:var(--surface2);border-radius:var(--r);font-size:13px;color:var(--text2);"></div>
+
+    <label>Novo status</label>
+    <select id="ec-status" onchange="onEcStatusChange()" style="margin-bottom:14px;">
+      <option value="aberta">Aberta (aguardando retorno)</option>
+      <option value="parcial">Parcialmente comprada</option>
+      <option value="comprada">Totalmente comprada</option>
+      <option value="devolvida">Devolvida sem compra</option>
+    </select>
+
+    <div id="ec-pecas-area">
+      <label>Marque as peças que a cliente <strong>ficou</strong> (compradas)</label>
+      <div id="ec-pecas-list" style="margin-bottom:14px;"></div>
+    </div>
+
+    <div id="ec-obs-area">
+      <label>Observação (opcional)</label>
+      <input type="text" id="ec-obs" placeholder="Ex: cliente devolveu tudo com atraso…">
+    </div>
+
+    <input type="hidden" id="ec-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarEdicaoCond()">Salvar alteração</button>
+      <button class="btn" onclick="closeModal('modal-editar-cond')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: CATÁLOGO PICKER ══════════ -->
+<div class="modal-bg" id="modal-catalogo">
+  <div class="modal" style="max-width:680px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="modal-title" style="margin:0">Selecionar peças do estoque</div>
+      <button class="btn btn-xs bg-gray" onclick="closeModal('modal-catalogo')" style="border:none;font-size:18px;padding:2px 8px;background:transparent;cursor:pointer;color:var(--text2);">&#x2715;</button>
+    </div>
+
+    <!-- busca + filtros -->
+    <div class="search-wrap" style="margin-bottom:10px;">
+      <svg class="search-icon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="search" id="cp-search" placeholder="Buscar por nome, código, categoria…" oninput="renderCatalogoPicker()" style="margin-bottom:0;">
+    </div>
+    <div class="cat-filters" id="cp-filters">
+      <button class="cat-filter on" onclick="setCpFilter('',this)">Todos</button>
+      <button class="cat-filter" onclick="setCpFilter('Casual',this)">Casual</button>
+      <button class="cat-filter" onclick="setCpFilter('Social',this)">Social</button>
+      <button class="cat-filter" onclick="setCpFilter('Festa',this)">Festa</button>
+      <button class="cat-filter" onclick="setCpFilter('Trabalho',this)">Trabalho</button>
+      <button class="cat-filter" onclick="setCpFilter('Esporte',this)">Esporte</button>
+      <button class="cat-filter" onclick="setCpFilter('Boho',this)">Boho</button>
+    </div>
+
+    <div id="cp-grid" class="cat-grid"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:0.5px solid var(--border);">
+      <span id="cp-count" style="font-size:13px;color:var(--text2);">0 peças selecionadas</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm" onclick="closeModal('modal-catalogo')">Cancelar</button>
+        <button class="btn btn-p btn-sm" onclick="confirmarCatalogo()">Adicionar selecionadas</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

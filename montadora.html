@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Condicional — Montadora</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="montadora.css">
+</head>
+<body>
+<nav class="topbar">
+  <span class="brand">Cond<em>icional</em></span>
+  <span class="role-badge">🧵 Montadora</span>
+  <div class="spacer"></div>
+  <span id="user-nome" style="font-size:13px;color:var(--text2);"></span>
+  <button class="logout-btn" onclick="logout()">Sair</button>
+</nav>
+<main class="main">
+  <div class="hrow">
+    <p class="pg-title">Área da Montadora</p>
+  </div>
+
+  <div class="mg mg3" id="metrics"></div>
+
+  <div class="tabs">
+    <div class="tab on" onclick="showTab('estoque', this)">Estoque</div>
+    <div class="tab" onclick="showTab('condicionais', this)">Condicionais ativas</div>
+  </div>
+
+  <div id="tab-estoque">
+    <div class="hrow" style="margin-bottom:12px;">
+      <p class="sec-label" style="margin:0;">Peças em estoque</p>
+    </div>
+    <div class="card-flush">
+      <table class="stk-table">
+        <thead>
+          <tr>
+            <th>Peça</th>
+            <th>Categoria</th>
+            <th>Tamanho</th>
+            <th>Cor</th>
+            <th>Qtd</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="estoque-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-condicionais" style="display:none;">
+    <p class="sec-label">Condicionais abertas (todas as vendedoras)</p>
+    <div class="card-flush" id="cond-lista"></div>
+  </div>
+</main>
+
+<script src="montadora.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Condicional — Entrar</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+
+<div class="login-wrap">
+  <div class="brand-block">
+    <div class="brand-logo">
+      <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <path d="M16 10a4 4 0 0 1-8 0"/>
+      </svg>
+    </div>
+    <div class="brand-name">Cond<em>icional</em></div>
+    <div class="brand-sub">Gestão de loja para toda a equipe</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Entrar na sua conta</div>
+
+    <div class="error" id="login-error">Usuário ou senha incorretos.</div>
+
+    <label>Usuário</label>
+    <input type="text" id="login-user" placeholder="seu.usuario" autocomplete="username" autocapitalize="none">
+
+    <label>Senha</label>
+    <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+
+    <button class="btn-login" onclick="doLogin()">Entrar</button>
+
+    <div class="quick-login">
+      <div class="quick-label">Acesso rápido (demo)</div>
+      <div class="role-btns">
+        <button class="role-btn" onclick="quickLogin('admin','admin123')">
+          <strong>👑 Admin</strong>
+          Dono da loja
+        </button>
+        <button class="role-btn" onclick="quickLogin('ana','vend123')">
+          <strong>🛍️ Vendedora</strong>
+          Ana Paula
+        </button>
+        <button class="role-btn" onclick="quickLogin('montadora1','mont123')">
+          <strong>🧵 Montadora</strong>
+          Maria José
+        </button>
+        <button class="role-btn" onclick="quickLogin('financeiro','fin123')">
+          <strong>💰 Financeiro</strong>
+          Carlos Lima
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">Condicional v6 · Sistema multi-usuário</div>
+</div>
+
+<script src="login.js"></script>
+</body>
+</html>

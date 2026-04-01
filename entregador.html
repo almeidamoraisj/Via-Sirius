@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Condicional — Entregador</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="entregador.css">
+</head>
+<body>
+<nav class="topbar">
+  <span class="brand">Cond<em>icional</em></span>
+  <span class="role-badge">🚚 Entregador</span>
+  <div class="spacer"></div>
+  <span id="user-nome" style="font-size:13px;color:var(--text2);"></span>
+  <button class="logout-btn" onclick="logout()">Sair</button>
+</nav>
+<main class="main">
+  <p class="pg-title">Entregas pendentes</p>
+  <p class="sub-title">Condicionais abertas para entrega hoje</p>
+
+  <div class="mg mg3" id="metrics"></div>
+
+  <p class="sec-label">Lista de condicionais abertas</p>
+  <div id="delivery-list"></div>
+</main>
+
+<script src="entregador.js"></script>
+</body>
+</html>
