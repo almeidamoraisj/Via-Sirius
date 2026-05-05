@@ -198,3 +198,34 @@ input:focus,select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgb
 /* Melhor feedback em hover/tap */
 .btn:active, .row:active { transform: scale(0.98); }
 .tab:active { transform: scale(0.97); }
+
+/* ─── ESTOQUE ADMIN v2 ─── */
+.prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+
+/* Hover em linhas de tabela de estoque */
+.rep-table tr:hover td { background: var(--surface2); }
+
+/* Badge de estoque na grade */
+.stk-badge-zero { background: var(--red-bg);   color: var(--red-text);   }
+.stk-badge-low  { background: var(--amber-bg); color: var(--amber-text); }
+.stk-badge-ok   { background: var(--green-bg); color: var(--green-text); }
+
+/* Foto zone no modal */
+#stk-pz { cursor: pointer; transition: border-color .15s, background .15s; }
+#stk-pz:hover { border-color: var(--green) !important; background: var(--green-bg) !important; }
+#stk-pz img { pointer-events: none; }
+
+/* Alerta de estoque baixo piscando */
+@keyframes pulse-warn {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.pulse-warn { animation: pulse-warn 2s ease infinite; }
+
+/* Scroll suave no histórico */
+#stk-historico { max-height: 70vh; overflow-y: auto; }
+
+@media (max-width: 640px) {
+  #stk-grid { padding: 0 !important; }
+  .prod-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+}

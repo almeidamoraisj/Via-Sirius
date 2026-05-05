@@ -87,11 +87,27 @@
     <!-- ══ ESTOQUE ══ -->
     <div id="s-estoque" class="screen">
       <div class="hrow">
-        <p class="pg-title">Estoque geral</p>
-        <a href="app.html" class="btn btn-sm">Gerenciar estoque ↗</a>
+        <p class="pg-title">Gestão de Estoque</p>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="stk-search" placeholder="Buscar peça…" style="width:200px;margin:0;padding:8px 12px;font-size:13px;" oninput="renderEstoqueAdmin()">
+          <button class="btn btn-sm" onclick="abrirModalEntrada()">+ Entrada</button>
+          <button class="btn btn-p btn-sm" onclick="abrirModalPeca()">+ Nova peça</button>
+        </div>
       </div>
-      <div class="alert alert-info" style="margin-bottom:16px;">ℹ️ O estoque é compartilhado por toda a equipe. Para adicionar peças, acesse o App de Vendas.</div>
-      <div id="admin-estoque-content"></div>
+
+      <div class="mg mg4" id="stk-metrics"></div>
+
+      <div class="tabs" id="stk-tabs">
+        <div class="tab on"  onclick="stkTab('grid',this)">Grade</div>
+        <div class="tab"     onclick="stkTab('tabela',this)">Tabela</div>
+        <div class="tab"     onclick="stkTab('historico',this)">Histórico</div>
+        <div class="tab"     onclick="stkTab('alertas',this)">⚠ Alertas</div>
+      </div>
+
+      <div id="stk-grid"></div>
+      <div id="stk-tabela" style="display:none;"></div>
+      <div id="stk-historico" style="display:none;"></div>
+      <div id="stk-alertas" style="display:none;"></div>
     </div>
 
     <!-- ══ BACKUP ══ -->
@@ -150,5 +166,216 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 </script>
+
+<!-- ══════════════════════════════════════════
+     MODAIS DE ESTOQUE
+══════════════════════════════════════════ -->
+
+<!-- MODAL: NOVA PEÇA / EDITAR PEÇA -->
+<div class="modal-bg" id="modal-stk-peca">
+  <div class="modal" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div class="modal-title" style="margin:0" id="modal-stk-peca-title">Nova peça</div>
+      <button onclick="closeModal('modal-stk-peca')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+
+    <!-- Foto -->
+    <div id="stk-pz" onclick="document.getElementById('stk-photo-file').click()" style="
+      width:100%;height:130px;border:0.5px dashed var(--border2);border-radius:var(--rlg);
+      background:var(--surface2);display:flex;align-items:center;justify-content:center;
+      gap:10px;cursor:pointer;margin-bottom:14px;overflow:hidden;position:relative;font-size:13px;color:var(--text2);transition:all .15s;">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      Adicionar foto da peça
+    </div>
+    <input type="file" id="stk-photo-file" accept="image/*" style="display:none" onchange="stkFotoChange(this)">
+    <button id="stk-btn-clear-photo" style="display:none;margin-bottom:14px;" class="btn btn-xs btn-r" onclick="stkClearFoto()">✕ Remover foto</button>
+
+    <div class="frow">
+      <div>
+        <label>Nome da peça *</label>
+        <input type="text" id="stk-p-nome" placeholder="Ex: Vestido midi floral" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label>Código de barras</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="stk-p-barcode" placeholder="EAN / interno" style="margin-bottom:0;flex:1;font-family:'DM Mono',monospace;">
+          <button class="btn btn-sm" onclick="stkGerarCodigo()" title="Gerar código interno">⚡</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="frow3">
+      <div>
+        <label>Categoria</label>
+        <select id="stk-p-cat" style="margin-bottom:0;">
+          <option value="">—</option>
+          <option>Casual</option><option>Social</option><option>Festa</option>
+          <option>Trabalho</option><option>Esporte</option><option>Boho</option>
+          <option>Minimalista</option><option>Plus size</option><option>Íntimo</option>
+          <option>Acessório</option><option>Calçado</option><option>Outro</option>
+        </select>
+      </div>
+      <div>
+        <label>Tamanho</label>
+        <select id="stk-p-tam" style="margin-bottom:0;">
+          <option value="">—</option>
+          <option>PP</option><option>P</option><option>M</option><option>G</option>
+          <option>GG</option><option>XGG</option><option>Único</option>
+          <option>34</option><option>36</option><option>38</option><option>40</option>
+          <option>42</option><option>44</option><option>46</option><option>48</option>
+        </select>
+      </div>
+      <div>
+        <label>Cor / estampa</label>
+        <input type="text" id="stk-p-cor" placeholder="Ex: Rosê floral" style="margin-bottom:0;">
+      </div>
+    </div>
+
+    <div class="frow" style="margin-top:10px;">
+      <div>
+        <label>Preço de custo (R$)</label>
+        <input type="number" id="stk-p-custo" placeholder="0,00" min="0" step="0.01" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label>Preço de venda (R$)</label>
+        <input type="number" id="stk-p-preco" placeholder="0,00" min="0" step="0.01" style="margin-bottom:0;">
+      </div>
+    </div>
+
+    <div class="frow" style="margin-top:10px;">
+      <div>
+        <label>Quantidade inicial</label>
+        <input type="number" id="stk-p-qtd" value="0" min="0" step="1" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label>Qtd. mínima (alerta)</label>
+        <input type="number" id="stk-p-min" value="2" min="0" step="1" style="margin-bottom:0;">
+      </div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <label>Fornecedor</label>
+      <input type="text" id="stk-p-fornecedor" placeholder="Ex: Atacado Moda Goiânia" style="margin-bottom:0;">
+    </div>
+
+    <div style="margin-top:10px;">
+      <label>Observações</label>
+      <input type="text" id="stk-p-obs" placeholder="Opcional" style="margin-bottom:0;">
+    </div>
+
+    <input type="hidden" id="stk-p-id">
+    <div class="modal-footer" style="margin-top:18px;">
+      <button class="btn btn-p" onclick="salvarPecaAdmin()">Salvar peça</button>
+      <button class="btn btn-r btn-sm" id="stk-btn-excluir" style="display:none;" onclick="excluirPecaAdmin()">Excluir</button>
+      <button class="btn" onclick="closeModal('modal-stk-peca')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ENTRADA DE MERCADORIA -->
+<div class="modal-bg" id="modal-stk-entrada">
+  <div class="modal" style="max-width:500px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div class="modal-title" style="margin:0">📦 Entrada de mercadoria</div>
+      <button onclick="closeModal('modal-stk-entrada')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+
+    <div class="frow">
+      <div style="grid-column:span 2;">
+        <label>Peça *</label>
+        <select id="ent-peca" style="margin-bottom:0;">
+          <option value="">Selecionar peça…</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="ent-peca-preview" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin:10px 0;font-size:13px;"></div>
+
+    <div class="frow" style="margin-top:10px;">
+      <div>
+        <label>Quantidade *</label>
+        <input type="number" id="ent-qtd" value="1" min="1" step="1" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label>Data de entrada *</label>
+        <input type="date" id="ent-data" style="margin-bottom:0;">
+      </div>
+    </div>
+
+    <div class="frow" style="margin-top:10px;">
+      <div>
+        <label>Preço de custo unitário (R$)</label>
+        <input type="number" id="ent-custo" placeholder="0,00" min="0" step="0.01" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label>Fornecedor</label>
+        <input type="text" id="ent-fornecedor" placeholder="Ex: Moda Brasília" style="margin-bottom:0;">
+      </div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <label>Observação / Nota fiscal</label>
+      <input type="text" id="ent-obs" placeholder="Ex: NF 001234" style="margin-bottom:0;">
+    </div>
+
+    <div class="modal-footer" style="margin-top:18px;">
+      <button class="btn btn-g" onclick="salvarEntradaAdmin()">✓ Confirmar entrada</button>
+      <button class="btn" onclick="closeModal('modal-stk-entrada')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SAÍDA / AJUSTE MANUAL -->
+<div class="modal-bg" id="modal-stk-saida">
+  <div class="modal" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div class="modal-title" style="margin:0" id="modal-stk-saida-title">Saída / Ajuste</div>
+      <button onclick="closeModal('modal-stk-saida')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+
+    <div id="saida-peca-info" style="background:var(--surface2);border-radius:var(--r);padding:10px 14px;font-size:13px;margin-bottom:14px;"></div>
+
+    <label>Tipo de movimentação</label>
+    <select id="saida-tipo" style="margin-bottom:14px;" onchange="saidaTipoChange()">
+      <option value="saida">Saída manual (perda, doação, etc.)</option>
+      <option value="ajuste">Ajuste de inventário</option>
+      <option value="devolucao">Devolução ao fornecedor</option>
+    </select>
+
+    <div id="saida-qtd-wrap">
+      <label id="saida-qtd-label">Quantidade a retirar</label>
+      <input type="number" id="saida-qtd" value="1" min="1" style="margin-bottom:14px;">
+    </div>
+
+    <div id="saida-ajuste-wrap" style="display:none;">
+      <label>Nova quantidade total em estoque</label>
+      <input type="number" id="saida-nova-qtd" value="0" min="0" style="margin-bottom:14px;">
+    </div>
+
+    <label>Data</label>
+    <input type="date" id="saida-data" style="margin-bottom:14px;">
+
+    <label>Motivo / Observação</label>
+    <input type="text" id="saida-obs" placeholder="Ex: Peça com defeito" style="margin-bottom:0;">
+
+    <input type="hidden" id="saida-peca-id">
+    <div class="modal-footer" style="margin-top:18px;">
+      <button class="btn btn-r" onclick="salvarSaidaAdmin()">Confirmar</button>
+      <button class="btn" onclick="closeModal('modal-stk-saida')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DETALHE DA PEÇA -->
+<div class="modal-bg" id="modal-stk-detalhe">
+  <div class="modal" style="max-width:520px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="modal-title" style="margin:0" id="stk-det-title">Detalhe da peça</div>
+      <button onclick="closeModal('modal-stk-detalhe')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+    <div id="stk-det-body"></div>
+  </div>
+</div>
+
 </body>
 </html>

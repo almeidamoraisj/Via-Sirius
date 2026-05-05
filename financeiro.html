@@ -3,62 +3,259 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Condicional — Financeiro</title>
+<title>ViaSirius — Financeiro</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="financeiro.css">
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1A8C65">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1A8C65">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <nav class="topbar">
   <span class="brand">Via<em>Sirius</em></span>
   <span class="role-badge">💰 Financeiro</span>
+  <button class="nb on"  onclick="go('dashboard')">Dashboard</button>
+  <button class="nb"     onclick="go('receber')">A Receber</button>
+  <button class="nb"     onclick="go('pagar')">A Pagar</button>
+  <button class="nb"     onclick="go('despesas')">Despesas</button>
+  <button class="nb"     onclick="go('clientes')">Clientes</button>
+  <button class="nb"     onclick="go('relatorio')">Relatório</button>
   <div class="spacer"></div>
-  <span id="user-nome" style="font-size:13px;color:var(--text2);"></span>
+  <span id="user-nome"></span>
   <div id="notif-badge" style="display:flex;align-items:center;padding:0 6px;color:var(--text2);cursor:pointer;"></div>
   <button class="logout-btn" onclick="logout()">Sair</button>
 </nav>
+
 <main class="main">
-  <div class="hrow">
-    <p class="pg-title">Painel Financeiro</p>
-    <span id="fin-date" style="font-size:13px;color:var(--text2);"></span>
-  </div>
 
-  <div class="mg mg4" id="fin-metrics"></div>
-
-  <div class="card" style="margin-bottom:16px;">
-    <div class="frow3">
-      <div><label>Período — início</label><input type="date" id="fin-from" style="margin-bottom:0;"></div>
-      <div><label>Período — fim</label><input type="date" id="fin-to" style="margin-bottom:0;"></div>
-      <div><label>Vendedora</label><select id="fin-vend" style="margin-bottom:0;"><option value="">Todas</option></select></div>
+  <!-- ══ DASHBOARD ══ -->
+  <div id="s-dashboard" class="screen on">
+    <div class="hrow">
+      <p class="pg-title">Painel Financeiro</p>
+      <span id="fin-date"></span>
     </div>
-    <button class="btn btn-p btn-sm" style="margin-top:4px;" onclick="renderRelatorio()">Atualizar</button>
+    <div class="mg mg4" id="dash-metrics"></div>
+    <div class="mg mg2">
+      <div>
+        <p class="sec-label">Próximos vencimentos (7 dias)</p>
+        <div class="card-flush" id="dash-vencimentos"></div>
+      </div>
+      <div>
+        <p class="sec-label">Últimas movimentações</p>
+        <div class="card-flush" id="dash-movs"></div>
+      </div>
+    </div>
+    <p class="sec-label">Desempenho de condicionais — 30 dias</p>
+    <div class="card-flush" id="dash-conds"></div>
   </div>
 
-  <p class="sec-label">Desempenho por vendedora</p>
-  <div class="card-flush" id="vend-report"></div>
+  <!-- ══ A RECEBER ══ -->
+  <div id="s-receber" class="screen">
+    <div class="hrow">
+      <p class="pg-title">Contas a Receber</p>
+      <button class="btn btn-p btn-sm" onclick="openModal('modal-receber')">+ Nova conta</button>
+    </div>
+    <div class="tabs">
+      <div class="tab on"  onclick="recTab('pendente',this)">Pendentes</div>
+      <div class="tab"     onclick="recTab('recebido',this)">Recebidos</div>
+      <div class="tab"     onclick="recTab('vencido',this)">Vencidos</div>
+      <div class="tab"     onclick="recTab('todos',this)">Todos</div>
+    </div>
+    <div class="mg mg3" id="rec-metrics"></div>
+    <div class="card-flush" id="rec-lista"></div>
+  </div>
 
-  <p class="sec-label" style="margin-top:20px;">Condicionais no período</p>
-  <div class="card-flush" id="cond-report"></div>
+  <!-- ══ A PAGAR ══ -->
+  <div id="s-pagar" class="screen">
+    <div class="hrow">
+      <p class="pg-title">Contas a Pagar</p>
+      <button class="btn btn-p btn-sm" onclick="openModal('modal-pagar')">+ Nova conta</button>
+    </div>
+    <div class="tabs">
+      <div class="tab on"  onclick="pagTab('pendente',this)">Pendentes</div>
+      <div class="tab"     onclick="pagTab('pago',this)">Pagos</div>
+      <div class="tab"     onclick="pagTab('vencido',this)">Vencidos</div>
+      <div class="tab"     onclick="pagTab('todos',this)">Todos</div>
+    </div>
+    <div class="mg mg3" id="pag-metrics"></div>
+    <div class="card-flush" id="pag-lista"></div>
+  </div>
+
+  <!-- ══ DESPESAS ══ -->
+  <div id="s-despesas" class="screen">
+    <div class="hrow">
+      <p class="pg-title">Relatório de Despesas</p>
+      <button class="btn btn-p btn-sm" onclick="openModal('modal-despesa')">+ Nova despesa</button>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="frow3">
+        <div><label>De</label><input type="date" id="desp-from" style="margin-bottom:0;"></div>
+        <div><label>Até</label><input type="date" id="desp-to" style="margin-bottom:0;"></div>
+        <div><label>Categoria</label>
+          <select id="desp-cat" style="margin-bottom:0;">
+            <option value="">Todas</option>
+            <option>Fornecedor</option><option>Aluguel</option><option>Salário</option>
+            <option>Transporte</option><option>Marketing</option><option>Manutenção</option><option>Outros</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-p btn-sm" style="margin-top:8px;" onclick="renderDespesas()">Filtrar</button>
+    </div>
+    <div class="mg mg4" id="desp-metrics"></div>
+    <div class="card-flush" id="desp-lista"></div>
+  </div>
+
+  <!-- ══ CLIENTES (histórico) ══ -->
+  <div id="s-clientes" class="screen">
+    <div class="hrow">
+      <p class="pg-title">Histórico de Clientes</p>
+      <input type="text" id="cli-busca" placeholder="Buscar cliente…" style="width:220px;margin:0;" oninput="renderClientesFinanceiro()">
+    </div>
+    <div class="card-flush" id="cli-lista"></div>
+  </div>
+
+  <!-- ══ RELATÓRIO ══ -->
+  <div id="s-relatorio" class="screen">
+    <p class="pg-title">Relatório Geral</p>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="frow3">
+        <div><label>De</label><input type="date" id="rel-from" style="margin-bottom:0;"></div>
+        <div><label>Até</label><input type="date" id="rel-to" style="margin-bottom:0;"></div>
+        <div><label>Vendedora</label><select id="rel-vend" style="margin-bottom:0;"><option value="">Todas</option></select></div>
+      </div>
+      <button class="btn btn-p btn-sm" style="margin-top:8px;" onclick="renderRelatorio()">Gerar</button>
+    </div>
+    <div id="rel-content"></div>
+  </div>
+
 </main>
+
+<!-- MODAL A RECEBER -->
+<div class="modal-bg" id="modal-receber">
+  <div class="modal">
+    <div class="modal-title" id="modal-rec-title">Nova conta a receber</div>
+    <label>Descrição</label><input type="text" id="rec-desc" placeholder="Ex: Venda cliente Maria">
+    <div class="frow">
+      <div><label>Valor (R$)</label><input type="number" id="rec-valor" placeholder="0,00" step="0.01" min="0"></div>
+      <div><label>Vencimento</label><input type="date" id="rec-venc"></div>
+    </div>
+    <div class="frow">
+      <div><label>Cliente (opcional)</label>
+        <select id="rec-cliente"><option value="">— Nenhum —</option></select>
+      </div>
+      <div><label>Forma de recebimento</label>
+        <select id="rec-forma">
+          <option>Dinheiro</option><option>PIX</option><option>Cartão Débito</option>
+          <option>Cartão Crédito</option><option>Transferência</option><option>Outro</option>
+        </select>
+      </div>
+    </div>
+    <label>Observação</label><input type="text" id="rec-obs" placeholder="Opcional">
+    <input type="hidden" id="rec-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarReceber()">Salvar</button>
+      <button class="btn" onclick="closeModal('modal-receber')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL A PAGAR -->
+<div class="modal-bg" id="modal-pagar">
+  <div class="modal">
+    <div class="modal-title" id="modal-pag-title">Nova conta a pagar</div>
+    <label>Descrição</label><input type="text" id="pag-desc" placeholder="Ex: Fatura fornecedor">
+    <div class="frow">
+      <div><label>Valor (R$)</label><input type="number" id="pag-valor" placeholder="0,00" step="0.01" min="0"></div>
+      <div><label>Vencimento</label><input type="date" id="pag-venc"></div>
+    </div>
+    <div class="frow">
+      <div><label>Categoria</label>
+        <select id="pag-cat">
+          <option>Fornecedor</option><option>Aluguel</option><option>Salário</option>
+          <option>Transporte</option><option>Marketing</option><option>Manutenção</option><option>Outros</option>
+        </select>
+      </div>
+      <div><label>Forma de pagamento</label>
+        <select id="pag-forma">
+          <option>Dinheiro</option><option>PIX</option><option>Débito</option>
+          <option>Crédito</option><option>Transferência</option><option>Boleto</option>
+        </select>
+      </div>
+    </div>
+    <label>Observação</label><input type="text" id="pag-obs" placeholder="Opcional">
+    <input type="hidden" id="pag-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarPagar()">Salvar</button>
+      <button class="btn" onclick="closeModal('modal-pagar')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DESPESA -->
+<div class="modal-bg" id="modal-despesa">
+  <div class="modal">
+    <div class="modal-title" id="modal-desp-title">Nova despesa</div>
+    <label>Descrição</label><input type="text" id="desp-desc" placeholder="Ex: Compra de cabides">
+    <div class="frow">
+      <div><label>Valor (R$)</label><input type="number" id="desp-valor" placeholder="0,00" step="0.01" min="0"></div>
+      <div><label>Data</label><input type="date" id="desp-data"></div>
+    </div>
+    <div class="frow">
+      <div><label>Categoria</label>
+        <select id="desp-cat-modal">
+          <option>Fornecedor</option><option>Aluguel</option><option>Salário</option>
+          <option>Transporte</option><option>Marketing</option><option>Manutenção</option><option>Outros</option>
+        </select>
+      </div>
+      <div><label>Forma</label>
+        <select id="desp-forma">
+          <option>Dinheiro</option><option>PIX</option><option>Débito</option>
+          <option>Crédito</option><option>Transferência</option><option>Boleto</option>
+        </select>
+      </div>
+    </div>
+    <label>Observação</label><input type="text" id="desp-obs" placeholder="Opcional">
+    <input type="hidden" id="desp-id">
+    <div class="modal-footer">
+      <button class="btn btn-p" onclick="salvarDespesa()">Salvar</button>
+      <button class="btn" onclick="closeModal('modal-despesa')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL HISTÓRICO CLIENTE -->
+<div class="modal-bg" id="modal-cli-hist">
+  <div class="modal" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="modal-title" style="margin:0" id="cli-hist-title">Histórico</div>
+      <button onclick="closeModal('modal-cli-hist')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);">×</button>
+    </div>
+    <div id="cli-hist-body"></div>
+  </div>
+</div>
+
+<!-- MODAL BAIXAR PAGAMENTO -->
+<div class="modal-bg" id="modal-baixa">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-title" id="baixa-title">Registrar pagamento</div>
+    <label>Data do pagamento</label>
+    <input type="date" id="baixa-data">
+    <label>Observação</label>
+    <input type="text" id="baixa-obs" placeholder="Opcional">
+    <input type="hidden" id="baixa-id">
+    <input type="hidden" id="baixa-tipo">
+    <div class="modal-footer">
+      <button class="btn btn-g" onclick="confirmarBaixa()">✓ Confirmar</button>
+      <button class="btn" onclick="closeModal('modal-baixa')">Cancelar</button>
+    </div>
+  </div>
+</div>
 
 <script src="utils.js"></script>
 <script src="financeiro.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    reg.onupdatefound = () => {
-      const newWorker = reg.installing;
-      newWorker.onstatechange = () => {
-        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          // Nova versão disponível
-          if (typeof toast === 'function') toast('Nova versão disponível — recarregue a página.', 'info', 6000);
-        }
-      };
-    };
-  }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>

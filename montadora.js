@@ -459,3 +459,141 @@ renderAll();
 
 // Notificações
 initNotifBadge('montadora', 'notif-badge');
+
+/* ═══════════════════════════════════════════════════════
+   ENTRADA DE ESTOQUE — MONTADORA
+   A montadora pode dar entrada de mercadorias ao receber
+   uma remessa física. O dono valida depois no admin.
+═══════════════════════════════════════════════════════ */
+
+let _entradaTab = false;
+
+function toggleEntradaEstoque() {
+  _entradaTab = !_entradaTab;
+  const el = document.getElementById('mont-entrada-section');
+  if (!el) { renderEntradaSection(); return; }
+  el.style.display = _entradaTab ? '' : 'none';
+}
+
+function renderEntradaSection() {
+  const shared = getSharedDb();
+  const pecas  = (shared.pecas || []).sort((a, b) => a.nome.localeCompare(b.nome));
+
+  // Cria seção se não existe
+  let section = document.getElementById('mont-entrada-section');
+  if (!section) {
+    section = document.createElement('div');
+    section.id = 'mont-entrada-section';
+    section.style.marginTop = '24px';
+    document.querySelector('.main').appendChild(section);
+  }
+
+  section.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <p class="pg-title" style="margin:0;">📦 Dar entrada de mercadoria</p>
+      <button class="btn btn-sm" onclick="toggleEntradaEstoque()">Fechar ×</button>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <label>Peça *</label>
+      <select id="mont-ent-peca" style="margin-bottom:12px;" onchange="montPreviewPeca()">
+        <option value="">Selecionar peça…</option>
+        ${pecas.map(p => `<option value="${p.id}">${p.nome}${p.barcode ? ' · ' + p.barcode : ''}${p.tam ? ' (' + p.tam + ')' : ''}</option>`).join('')}
+      </select>
+
+      <div id="mont-ent-preview" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;font-size:13px;margin-bottom:12px;"></div>
+
+      <div class="frow3" style="margin-top:4px;">
+        <div>
+          <label>Quantidade *</label>
+          <input type="number" id="mont-ent-qtd" value="1" min="1" step="1" style="margin-bottom:0;">
+        </div>
+        <div>
+          <label>Data *</label>
+          <input type="date" id="mont-ent-data" style="margin-bottom:0;">
+        </div>
+        <div>
+          <label>Fornecedor</label>
+          <input type="text" id="mont-ent-forn" placeholder="Opcional" style="margin-bottom:0;">
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label>Observação / Nota Fiscal</label>
+        <input type="text" id="mont-ent-obs" placeholder="Ex: NF 00123, Remessa de novembro…" style="margin-bottom:0;">
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:8px;">
+        <button class="btn btn-g" onclick="salvarEntradaMontadora()">✓ Confirmar entrada</button>
+        <button class="btn btn-sm" onclick="toggleEntradaEstoque()">Cancelar</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('mont-ent-data').value = hoje();
+}
+
+function montPreviewPeca() {
+  const pecaId = document.getElementById('mont-ent-peca').value;
+  const shared = getSharedDb();
+  const p = (shared.pecas || []).find(x => x.id === pecaId);
+  const el = document.getElementById('mont-ent-preview');
+  if (!p) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = `
+    <strong>${p.nome}</strong>
+    ${[p.cat, p.tam, p.cor].filter(Boolean).map(x => ` · ${x}`).join('')}
+    · Estoque atual: <strong>${p.qtd || 0}</strong>
+    ${p.fornecedor ? ` · Forn. habitual: ${p.fornecedor}` : ''}
+  `;
+  // Pré-preenche fornecedor
+  if (p.fornecedor) document.getElementById('mont-ent-forn').value = p.fornecedor;
+}
+
+function salvarEntradaMontadora() {
+  const pecaId = document.getElementById('mont-ent-peca').value;
+  const qtd    = parseInt(document.getElementById('mont-ent-qtd').value) || 0;
+  const data   = document.getElementById('mont-ent-data').value;
+  const forn   = document.getElementById('mont-ent-forn').value.trim();
+  const obs    = document.getElementById('mont-ent-obs').value.trim();
+
+  if (!pecaId) { toast('Selecione a peça.', 'erro'); return; }
+  if (qtd <= 0) { toast('Quantidade deve ser maior que zero.', 'erro'); return; }
+  if (!data)    { toast('Informe a data.', 'erro'); return; }
+
+  const shared = getSharedDb();
+  if (!shared.pecas) shared.pecas = [];
+  if (!shared.movimentos) shared.movimentos = [];
+
+  const peca = shared.pecas.find(p => p.id === pecaId);
+  if (!peca) { toast('Peça não encontrada.', 'erro'); return; }
+
+  peca.qtd = (peca.qtd || 0) + qtd;
+  if (forn) peca.fornecedor = forn;
+
+  shared.movimentos.push({
+    id:          uid(),
+    pecaId,
+    tipo:        'entrada',
+    qtd,
+    data,
+    fornecedor:  forn || '',
+    obs:         obs || '',
+    responsavel: session.nome + ' (montadora)',
+  });
+
+  saveSharedDb(shared);
+
+  // Notifica o admin
+  enviarNotificacao('admin', 'info', `📦 Entrada registrada pela montadora: +${qtd} un. de "${peca.nome}"`, { pecaId });
+  registrarAuditoria('entrada_estoque_montadora', { nome: peca.nome, qtd, responsavel: session.nome });
+
+  toast(`✓ +${qtd} un. de "${peca.nome}" registradas!`);
+
+  // Reset form
+  document.getElementById('mont-ent-peca').value = '';
+  document.getElementById('mont-ent-qtd').value  = '1';
+  document.getElementById('mont-ent-forn').value = '';
+  document.getElementById('mont-ent-obs').value  = '';
+  document.getElementById('mont-ent-preview').style.display = 'none';
+}
