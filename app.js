@@ -1,24 +1,28 @@
 /* ═══════════════════════════════════════════
-   DB
+   DB — ESTRUTURA SEPARADA
+   • db.pecas / db.movimentos  → compartilhado (cond_shared)
+   • db.clientes / db.condicionais → por vendedora (cond_db_<id>)
 ═══════════════════════════════════════════ */
 let db = { pecas:[], clientes:[], condicionais:[], movimentos:[] };
-let currentPhoto = null; // base64 da foto atual no modal
-let pecasCondicional = []; // peças adicionadas à condicional em andamento
+let currentPhoto = null;
+let pecasCondicional = [];
 let scannerStream = null; scannerActive = false; scannerReader = null;
 let modalScannerStream = null; modalScannerActive = false; modalScannerReader = null;
 let currentTab = 'grid';
 let editingPecaId = null;
-let pendingBarcode = null; // barcode lido mas peça não encontrada
+let pendingBarcode = null;
 
 /* ── AUTH ── */
 const _session = JSON.parse(sessionStorage.getItem('cond_session') || 'null');
-if (!_session || _session.role !== 'vendedora') { window.location.href = 'login.html'; }
-const _dbKey = 'cond_db_' + (_session ? _session.id : 'guest');
+if (!_session || _session.role !== 'vendedora') { window.location.href = 'index.html'; }
+const _userKey   = 'cond_db_'   + (_session ? _session.id : 'guest'); // clientes + condicionais
+const _sharedKey = 'cond_shared'; // pecas + movimentos (todos compartilham)
 
 function logout() {
   closeScanner(); closeModalScanner();
+  registrarAuditoria('logout');
   sessionStorage.removeItem('cond_session');
-  window.location.href = 'login.html';
+  window.location.href = 'index.html';
 }
 
 // Set user display
@@ -32,9 +36,73 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-function save(){ try{ localStorage.setItem(_dbKey, JSON.stringify(db)); }catch(e){} }
+function save(){
+  try{
+    // salva estoque compartilhado
+    const shared = { pecas: db.pecas, movimentos: db.movimentos };
+    localStorage.setItem(_sharedKey, JSON.stringify(shared));
+    // salva dados da vendedora
+    const userData = { clientes: db.clientes, condicionais: db.condicionais };
+    localStorage.setItem(_userKey, JSON.stringify(userData));
+  }catch(e){}
+}
+
 function load(){
-  try{ const d=localStorage.getItem(_dbKey); if(d) db=Object.assign({pecas:[],clientes:[],condicionais:[],movimentos:[]},JSON.parse(d)); }catch(e){}
+  try{
+    // carrega estoque compartilhado
+    const shared = localStorage.getItem(_sharedKey);
+    if(shared){
+      const s = JSON.parse(shared);
+      db.pecas      = s.pecas      || [];
+      db.movimentos = s.movimentos || [];
+    }
+    // migração: se existia cond_v3 (sistema antigo), importa as peças
+    if(!db.pecas.length){
+      const legado = localStorage.getItem('cond_v3');
+      if(legado){
+        const l = JSON.parse(legado);
+        if(l.pecas && l.pecas.length){
+          db.pecas = l.pecas;
+          db.movimentos = l.movimentos || [];
+          // salva já no novo local
+          localStorage.setItem(_sharedKey, JSON.stringify({pecas:db.pecas, movimentos:db.movimentos}));
+        }
+      }
+    }
+    // carrega dados da vendedora
+    const userData = localStorage.getItem(_userKey);
+    if(userData){
+      const u = JSON.parse(userData);
+      db.clientes      = u.clientes      || [];
+      db.condicionais  = u.condicionais  || [];
+    } else {
+      // migração: importa clientes/condicionais do legado cond_v3 para esta vendedora (primeiro uso)
+      const legado = localStorage.getItem('cond_v3');
+      if(legado){
+        const l = JSON.parse(legado);
+        db.clientes     = l.clientes     || [];
+        db.condicionais = l.condicionais || [];
+      }
+    }
+  }catch(e){}
+}
+
+/* getDisponivel considera condicionais abertas de TODAS as vendedoras */
+function _getAllOpenCondicionais(){
+  // começa com as próprias
+  let all = db.condicionais.filter(c=>c.status==='aberta');
+  // adiciona das outras vendedoras
+  try{
+    const users = JSON.parse(localStorage.getItem('cond_users')||'[]');
+    users.filter(u=>u.role==='vendedora'&&u.ativo&&u.id!==(_session?_session.id:'')).forEach(u=>{
+      const raw = localStorage.getItem('cond_db_'+u.id);
+      if(raw){
+        const udb = JSON.parse(raw);
+        (udb.condicionais||[]).filter(c=>c.status==='aberta').forEach(c=>all.push(c));
+      }
+    });
+  }catch(e){}
+  return all;
 }
 
 /* ═══════════════════════════════════════════
@@ -57,9 +125,9 @@ function go(id){
 
 function tc(el){ el.classList.toggle('on'); }
 function chips(parentId){ return [...document.querySelectorAll('#'+parentId+' .chip.on')].map(e=>e.textContent.trim()); }
-function getInits(n){ return n.split(' ').filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join(''); }
+// getInits → utils.js
 function setHoje(){ document.getElementById('c-data').value=new Date().toISOString().split('T')[0]; }
-function fmt(n){ return isNaN(n)?'—':'R$'+parseFloat(n).toFixed(2); }
+// fmt → utils.js
 function populateSelect(id, placeholder='Selecione'){
   const sel=document.getElementById(id); if(!sel)return;
   const cur=sel.value;
@@ -253,8 +321,7 @@ function confirmarAddPeca(){
    ESTOQUE — PEÇAS
 ═══════════════════════════════════════════ */
 function getDisponivel(peca){
-  const emCond=db.condicionais
-    .filter(c=>c.status==='aberta')
+  const emCond=_getAllOpenCondicionais()
     .reduce((a,c)=>{ const item=c.pecas&&c.pecas.find(x=>x.pecaId===peca.id); return a+(item?item.qtd:0); },0);
   return Math.max(0,(peca.qtd||0)-emCond);
 }
@@ -397,11 +464,11 @@ function salvarCliente(){
   const nome=document.getElementById('cl-nome').value.trim(); if(!nome){alert('Informe o nome.');return;}
   const estilos=chips('cl-estilos');
   const id=document.getElementById('cl-id').value||Date.now().toString();
-  const c={id,nome,tel:document.getElementById('cl-tel').value,tamanho:document.getElementById('cl-tam').value,modelagem:document.getElementById('cl-model').value,preco:document.getElementById('cl-preco').value,estilos,obs:document.getElementById('cl-obs').value};
+  const c={id,nome,tel:document.getElementById('cl-tel').value,end:document.getElementById('cl-end')?document.getElementById('cl-end').value:'',tamanho:document.getElementById('cl-tam').value,modelagem:document.getElementById('cl-model').value,preco:document.getElementById('cl-preco').value,estilos,obs:document.getElementById('cl-obs').value};
   const idx=db.clientes.findIndex(x=>x.id===id);
   if(idx>=0) db.clientes[idx]=c; else db.clientes.push(c);
   save(); closeModal('modal-cliente'); renderClientes();
-  ['cl-nome','cl-tel','cl-obs'].forEach(i=>document.getElementById(i).value='');
+  ['cl-nome','cl-tel','cl-obs','cl-end'].forEach(i=>{ const el=document.getElementById(i); if(el) el.value=''; });
   ['cl-tam','cl-model','cl-preco'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('cl-id').value='';
   document.querySelectorAll('#cl-estilos .chip').forEach(c=>c.classList.remove('on'));
@@ -472,6 +539,7 @@ function abrirEditCliente(id){
   document.getElementById('cl-id').value=c.id;
   document.getElementById('cl-nome').value=c.nome;
   document.getElementById('cl-tel').value=c.tel||'';
+  const endEl=document.getElementById('cl-end'); if(endEl) endEl.value=c.end||'';
   document.getElementById('cl-tam').value=c.tamanho||'';
   document.getElementById('cl-model').value=c.modelagem||'';
   document.getElementById('cl-preco').value=c.preco||'';
@@ -631,7 +699,7 @@ function salvarCondicional(){
   const estilos=chips('c-estilos');
   const status=document.getElementById('c-status').value;
   const ficaram=document.getElementById('c-ficaram').value.trim();
-  const cond={id:Date.now().toString(),clienteId,data:document.getElementById('c-data').value,pecas:pecasCondicional.map(x=>({...x})),estilos,status,ficaram};
+  const cond={id:Date.now().toString(),clienteId,data:document.getElementById('c-data').value,criadoEm:new Date().toISOString(),pecas:pecasCondicional.map(x=>({...x})),estilos,status,ficaram,montagem:null,entregaStatus:null};
   db.condicionais.push(cond);
   // debitar estoque
   pecasCondicional.forEach(item=>{
@@ -656,7 +724,11 @@ function salvarCondicional(){
   document.getElementById('c-status').value='aberta';
   document.getElementById('c-retorno').style.display='none';
   document.querySelectorAll('#c-estilos .chip').forEach(c=>c.classList.remove('on'));
-  alert('Condicional salva!'); go('dashboard');
+  registrarAuditoria('condicional_criada');
+  enviarNotificacao('montadora', 'pronta',
+    '📦 Nova condicional para montar — ' + (db.clientes.find(c=>c.id===cid)?.nome || 'cliente'));
+  toast('Condicional salva com sucesso! ✓');
+  go('dashboard');
 }
 
 /* ═══════════════════════════════════════════
@@ -1089,3 +1161,6 @@ if (_session) {
   if (avaEl) avaEl.textContent = inits;
   if (nomeEl) nomeEl.textContent = _session.nome;
 }
+
+// Notificações
+initNotifBadge('vendedora', 'notif-badge');

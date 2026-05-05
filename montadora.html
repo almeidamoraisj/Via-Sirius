@@ -6,54 +6,128 @@
 <title>Condicional — Montadora</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="montadora.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1A8C65">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 <nav class="topbar">
-  <span class="brand">Cond<em>icional</em></span>
+  <span class="brand">Via<em>Sirius</em></span>
   <span class="role-badge">🧵 Montadora</span>
   <div class="spacer"></div>
-  <span id="user-nome" style="font-size:13px;color:var(--text2);"></span>
+  <span id="user-nome"></span>
+  <div id="notif-badge" style="display:flex;align-items:center;padding:0 6px;color:var(--text2);cursor:pointer;"></div>
   <button class="logout-btn" onclick="logout()">Sair</button>
 </nav>
+
 <main class="main">
   <div class="hrow">
     <p class="pg-title">Área da Montadora</p>
   </div>
 
-  <div class="mg mg3" id="metrics"></div>
+  <div class="mg mg4" id="metrics"></div>
 
-  <div class="tabs">
-    <div class="tab on" onclick="showTab('estoque', this)">Estoque</div>
-    <div class="tab" onclick="showTab('condicionais', this)">Condicionais ativas</div>
+  <div class="tabs-bar">
+    <button class="tab-btn on" onclick="showTab('pendentes',this)">
+      ⏳ Pendentes de montagem
+      <span class="tab-count" id="count-pendentes">0</span>
+    </button>
+    <button class="tab-btn" onclick="showTab('montadas',this)">
+      ✅ Montadas / prontas
+      <span class="tab-count" id="count-montadas">0</span>
+    </button>
   </div>
 
-  <div id="tab-estoque">
-    <div class="hrow" style="margin-bottom:12px;">
-      <p class="sec-label" style="margin:0;">Peças em estoque</p>
-    </div>
-    <div class="card-flush">
-      <table class="stk-table">
-        <thead>
-          <tr>
-            <th>Peça</th>
-            <th>Categoria</th>
-            <th>Tamanho</th>
-            <th>Cor</th>
-            <th>Qtd</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="estoque-tbody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div id="tab-condicionais" style="display:none;">
-    <p class="sec-label">Condicionais abertas (todas as vendedoras)</p>
-    <div class="card-flush" id="cond-lista"></div>
-  </div>
+  <div id="tab-pendentes"><div id="pendentes-lista"></div></div>
+  <div id="tab-montadas" style="display:none;"><div id="montadas-lista"></div></div>
 </main>
 
+<!-- MODAL MONTAGEM -->
+<div class="modal-bg" id="modal-montagem">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+      <div class="modal-title" style="margin:0" id="mont-titulo">Montar condicional</div>
+      <button onclick="closeModal('modal-montagem')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);line-height:1;padding:0 4px;">×</button>
+    </div>
+    <div id="mont-info" class="info-box" style="margin-bottom:14px;"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <p style="font-size:13px;font-weight:500;color:var(--text2);">Confirme as peças bipando ou digitando</p>
+      <button class="btn btn-g btn-sm" id="btn-scanner" onclick="toggleMontScanner()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3M18 21h3M12 3v3M12 9v3M12 15v3M3 12h3M9 12h3"/></svg>
+        Scanner
+      </button>
+    </div>
+
+    <div id="mont-scanner-box" style="display:none;margin-bottom:12px;">
+      <div class="scan-wrap">
+        <div class="scan-topbar">
+          <span class="scan-topbar-title">Leitor de código</span>
+          <span id="mont-scan-st" class="scan-status">Aguardando câmera…</span>
+        </div>
+        <div style="height:180px;background:#0e0e0e;position:relative;">
+          <video id="mont-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
+          <div class="scan-line"></div>
+          <div class="scan-corners"><div class="sc tl"></div><div class="sc tr"></div><div class="sc bl"></div><div class="sc br"></div></div>
+        </div>
+        <div style="padding:10px 14px;border-top:0.5px solid var(--border);">
+          <button class="btn btn-xs btn-sm" onclick="closeMontScanner()">Fechar câmera</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:14px;">
+      <input type="text" id="mont-bc-input" placeholder="Código de barras ou nome da peça…" style="flex:1;margin-bottom:0;" onkeydown="if(event.key==='Enter')bipePeca()" autocomplete="off" autocapitalize="none">
+      <button class="btn btn-p btn-sm" onclick="bipePeca()">Bipe</button>
+    </div>
+
+    <div id="mont-feedback" style="display:none;margin-bottom:10px;"></div>
+
+    <div id="mont-pecas-lista" style="margin-bottom:14px;"></div>
+
+    <div style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+        <span style="color:var(--text2);">Progresso da montagem</span>
+        <span id="mont-prog-txt" style="font-weight:500;"></span>
+      </div>
+      <div style="height:7px;background:var(--surface3);border-radius:4px;overflow:hidden;">
+        <div id="mont-prog-bar" style="height:100%;width:0%;background:var(--green);border-radius:4px;transition:width 0.4s ease;"></div>
+      </div>
+    </div>
+
+    <div id="mont-actions"></div>
+  </div>
+</div>
+
+<!-- MODAL DETALHE MONTADA -->
+<div class="modal-bg" id="modal-detalhe-mont">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div class="modal-title" style="margin:0" id="det-titulo">Detalhe</div>
+      <button onclick="closeModal('modal-detalhe-mont')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);line-height:1;padding:0 4px;">×</button>
+    </div>
+    <div id="det-body"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script src="utils.js"></script>
 <script src="montadora.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // Nova versão disponível
+          if (typeof toast === 'function') toast('Nova versão disponível — recarregue a página.', 'info', 6000);
+        }
+      };
+    };
+  }).catch(() => {});
+}
+</script>
 </body>
 </html>

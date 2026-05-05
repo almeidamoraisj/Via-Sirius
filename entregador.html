@@ -6,25 +6,82 @@
 <title>Condicional — Entregador</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="entregador.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1A8C65">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 <nav class="topbar">
-  <span class="brand">Cond<em>icional</em></span>
+  <span class="brand">Via<em>Sirius</em></span>
   <span class="role-badge">🚚 Entregador</span>
   <div class="spacer"></div>
-  <span id="user-nome" style="font-size:13px;color:var(--text2);"></span>
+  <span id="user-nome"></span>
+  <div id="notif-badge" style="display:flex;align-items:center;padding:0 6px;color:var(--text2);cursor:pointer;"></div>
   <button class="logout-btn" onclick="logout()">Sair</button>
 </nav>
+
 <main class="main">
-  <p class="pg-title">Entregas pendentes</p>
-  <p class="sub-title">Condicionais abertas para entrega hoje</p>
+  <div class="hrow">
+    <p class="pg-title">Painel de Entregas</p>
+  </div>
 
-  <div class="mg mg3" id="metrics"></div>
+  <div class="mg mg4" id="metrics"></div>
 
-  <p class="sec-label">Lista de condicionais abertas</p>
-  <div id="delivery-list"></div>
+  <div class="tabs-bar">
+    <button class="tab-btn on"    onclick="showTab('pend-entrega',this)">
+      📦 Pend. entrega
+      <span class="tab-count" id="cnt-pend-entrega">0</span>
+    </button>
+    <button class="tab-btn"       onclick="showTab('pend-recolha',this)">
+      🔁 Pend. recolha
+      <span class="tab-count" id="cnt-pend-recolha">0</span>
+    </button>
+    <button class="tab-btn"       onclick="showTab('entregues',this)">
+      ✅ Entregues
+      <span class="tab-count" id="cnt-entregues">0</span>
+    </button>
+    <button class="tab-btn"       onclick="showTab('recolhidas',this)">
+      📬 Recolhidas
+      <span class="tab-count" id="cnt-recolhidas">0</span>
+    </button>
+  </div>
+
+  <div id="tab-pend-entrega"><div id="lista-pend-entrega"></div></div>
+  <div id="tab-pend-recolha"  style="display:none;"><div id="lista-pend-recolha"></div></div>
+  <div id="tab-entregues"     style="display:none;"><div id="lista-entregues"></div></div>
+  <div id="tab-recolhidas"    style="display:none;"><div id="lista-recolhidas"></div></div>
 </main>
 
+<!-- MODAL CONFIRMAÇÃO DE AÇÃO -->
+<div class="modal-bg" id="modal-acao">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div class="modal-title" style="margin:0" id="acao-titulo">Confirmar</div>
+      <button onclick="closeModal('modal-acao')" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);line-height:1;padding:0 4px;">×</button>
+    </div>
+    <div id="acao-info" class="info-box" style="margin-bottom:16px;"></div>
+    <div id="acao-pecas" style="margin-bottom:16px;"></div>
+    <div id="acao-btns" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+  </div>
+</div>
+
+<script src="utils.js"></script>
 <script src="entregador.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // Nova versão disponível
+          if (typeof toast === 'function') toast('Nova versão disponível — recarregue a página.', 'info', 6000);
+        }
+      };
+    };
+  }).catch(() => {});
+}
+</script>
 </body>
 </html>

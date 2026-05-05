@@ -6,6 +6,10 @@
 <title>Condicional — App de Vendas</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1A8C65">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 <div class="shell">
@@ -336,6 +340,10 @@
       <div><label>Nome completo</label><input type="text" id="cl-nome" placeholder="Maria Silva"></div>
       <div><label>Telefone / WhatsApp</label><input type="text" id="cl-tel" placeholder="(64) 99999-0000"></div>
     </div>
+    <label>Endereço para entrega (opcional)</label>
+    <input type="text" id="cl-end" placeholder="Rua das Flores, 123 — Bairro">
+    <div class="frow"><div>
+    </div>
     <div class="frow">
       <div><label>Tamanho de roupa</label>
         <select id="cl-tam"><option value="">—</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XGG</option></select>
@@ -454,6 +462,22 @@
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script src="utils.js"></script>
 <script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // Nova versão disponível
+          if (typeof toast === 'function') toast('Nova versão disponível — recarregue a página.', 'info', 6000);
+        }
+      };
+    };
+  }).catch(() => {});
+}
+</script>
 </body>
 </html>

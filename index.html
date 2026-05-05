@@ -6,6 +6,10 @@
 <title>Condicional — Entrar</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="login.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1A8C65">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 
@@ -18,7 +22,7 @@
         <path d="M16 10a4 4 0 0 1-8 0"/>
       </svg>
     </div>
-    <div class="brand-name">Cond<em>icional</em></div>
+    <div class="brand-name">Via<em>Sirius</em></div>
     <div class="brand-sub">Gestão de loja para toda a equipe</div>
   </div>
 
@@ -61,6 +65,22 @@
   <div class="footer-note">Condicional v6 · Sistema multi-usuário</div>
 </div>
 
+<script src="utils.js"></script>
 <script src="login.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.onupdatefound = () => {
+      const newWorker = reg.installing;
+      newWorker.onstatechange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // Nova versão disponível
+          if (typeof toast === 'function') toast('Nova versão disponível — recarregue a página.', 'info', 6000);
+        }
+      };
+    };
+  }).catch(() => {});
+}
+</script>
 </body>
 </html>

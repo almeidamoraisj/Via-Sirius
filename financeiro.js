@@ -1,13 +1,9 @@
+/* ── AUTH — usa utils.js ── */
 const session = JSON.parse(sessionStorage.getItem('cond_session') || 'null');
-if (!session || session.role !== 'financeiro') window.location.href = 'login.html';
+if (!session || session.role !== 'financeiro') window.location.href = 'index.html';
 document.getElementById('user-nome').textContent = session.nome;
 document.getElementById('fin-date').textContent = new Date().toLocaleDateString('pt-BR', {weekday:'long',day:'numeric',month:'long'});
-
-function logout() { sessionStorage.removeItem('cond_session'); window.location.href = 'login.html'; }
-
-function getUsers() { const s = localStorage.getItem('cond_users'); return s ? JSON.parse(s) : []; }
-function getUserDb(id) { const s = localStorage.getItem('cond_db_'+id); return s ? JSON.parse(s) : {pecas:[],clientes:[],condicionais:[],movimentos:[]}; }
-function fmt(n) { return isNaN(n)?'—':'R$'+parseFloat(n).toFixed(2).replace('.',','); }
+function logout() { registrarAuditoria('logout'); sessionStorage.removeItem('cond_session'); window.location.href = 'index.html'; }
 
 function initDates() {
   const to = new Date(); const from = new Date(); from.setDate(from.getDate()-30);
@@ -108,3 +104,6 @@ function renderRelatorio() {
 
 initDates();
 renderRelatorio();
+
+// Notificações
+initNotifBadge('financeiro', 'notif-badge');

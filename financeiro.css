@@ -34,3 +34,56 @@ input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,
 .logout-btn:hover{background:var(--red-bg);color:var(--red-text);}
 .empty{text-align:center;padding:3rem 1rem;color:var(--text3);font-size:14px;}
 @media(max-width:600px){.mg4{grid-template-columns:repeat(2,1fr);}.frow3{grid-template-columns:1fr 1fr;}}
+/* ─── MELHORIAS UX MOBILE (adicionadas na v2) ─── */
+
+/* Botões maiores em touch */
+@media (max-width: 640px) {
+  .btn { padding: 11px 18px; font-size: 14px; }
+  .btn-sm { padding: 9px 14px; font-size: 13px; }
+  .topbar { padding: 0 12px; gap: 6px; }
+  .main { padding: 16px 12px 80px; }
+  .modal { padding: 18px 16px; }
+
+  /* Modals ocupam mais tela no mobile */
+  .modal-bg { padding: 0; align-items: flex-end; }
+  .modal { border-radius: 20px 20px 0 0; max-height: 92vh; }
+
+  /* Navbar horizontal scrollável em mobile */
+  .topbar { overflow-x: auto; }
+  .topbar::-webkit-scrollbar { display: none; }
+
+  /* Cards com mais padding para touch */
+  .row { padding: 14px 14px; }
+
+  /* Formulários maiores */
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    padding: 11px 13px; font-size: 16px; /* 16px evita zoom no iOS */
+  }
+
+  /* Tabs viram scroll horizontal */
+  .tabs { overflow-x: auto; flex-wrap: nowrap; }
+  .tabs::-webkit-scrollbar { display: none; }
+}
+
+/* Safe area para iPhone com notch */
+@supports (padding: max(0px)) {
+  .topbar {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+  .main {
+    padding-bottom: max(60px, calc(env(safe-area-inset-bottom) + 40px));
+  }
+}
+
+/* Toast já está no utils.js, apenas garante z-index */
+#toast-style ~ div { z-index: 9999 !important; }
+
+/* Animação suave nas métricas */
+.met-value {
+  transition: color 0.2s ease;
+}
+
+/* Melhor feedback em hover/tap */
+.btn:active, .row:active { transform: scale(0.98); }
+.tab:active { transform: scale(0.97); }
