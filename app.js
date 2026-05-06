@@ -6,8 +6,7 @@
 let db = { pecas:[], clientes:[], condicionais:[], movimentos:[] };
 let currentPhoto = null;
 let pecasCondicional = [];
-let scannerStream = null; scannerActive = false; scannerReader = null;
-let modalScannerStream = null; modalScannerActive = false; modalScannerReader = null;
+// scanner de câmera removido — usa leitor USB/HID
 let currentTab = 'grid';
 let editingPecaId = null;
 let pendingBarcode = null;
@@ -19,7 +18,6 @@ const _userKey   = 'cond_db_'   + (_session ? _session.id : 'guest'); // cliente
 const _sharedKey = 'cond_shared'; // pecas + movimentos (todos compartilham)
 
 function logout() {
-  closeScanner(); closeModalScanner();
   registrarAuditoria('logout');
   sessionStorage.removeItem('cond_session');
   window.location.href = 'index.html';
@@ -109,18 +107,26 @@ function _getAllOpenCondicionais(){
    NAV
 ═══════════════════════════════════════════ */
 function go(id){
-  closeScanner(); closeModalScanner();
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
   document.getElementById('s-'+id).classList.add('on');
-  const map={dashboard:0,estoque:1,clientes:2,condicional:3,gerenciar:4,ia:5};
+  const map={dashboard:0,clientes:1,condicional:2,gerenciar:3,ia:4};
   if(map[id]!==undefined) document.querySelectorAll('.nb')[map[id]].classList.add('on');
-  if(id==='dashboard') renderDashboard();
-  if(id==='estoque'){ renderEstoque(); populateEntradaSelect(); }
-  if(id==='clientes') renderClientes();
-  if(id==='condicional'){ populateSelect('c-cliente'); setHoje(); pecasCondicional=[]; renderPecasCondicional(); }
-  if(id==='gerenciar'){ renderGerenciar(); }
-  if(id==='ia'){ populateSelect('ia-cliente'); document.getElementById('ia-area').style.display='none'; document.getElementById('ia-empty').style.display='block'; document.getElementById('ia-perfil').style.display='none'; }
+  if(id==='dashboard')    renderDashboard();
+  if(id==='clientes')     renderClientes();
+  if(id==='condicional'){
+    populateSelect('c-cliente'); setHoje();
+    pecasCondicional=[]; renderPecasCondicional();
+    // Foca leitor automaticamente
+    setTimeout(()=>{ const el=document.getElementById('leitor-input'); if(el) el.focus(); }, 200);
+  }
+  if(id==='gerenciar')    renderGerenciar();
+  if(id==='ia'){
+    populateSelect('ia-cliente');
+    document.getElementById('ia-area').style.display='none';
+    document.getElementById('ia-empty').style.display='block';
+    document.getElementById('ia-perfil').style.display='none';
+  }
 }
 
 function tc(el){ el.classList.toggle('on'); }
@@ -134,27 +140,22 @@ function populateSelect(id, placeholder='Selecione'){
   sel.innerHTML=`<option value="">${placeholder}</option>`;
   db.clientes.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nome; if(c.id===cur)o.selected=true; sel.appendChild(o); });
 }
-function populateEntradaSelect(){
-  const sel=document.getElementById('ent-peca'); if(!sel)return;
-  sel.innerHTML='<option value="">Selecione</option>';
-  db.pecas.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.nome+(p.barcode?' ('+p.barcode+')':''); sel.appendChild(o); });
-}
+function populateEntradaSelect(){ /* removido — estoque gerenciado pelo admin */ }
 
 /* ═══════════════════════════════════════════
    MODAL
 ═══════════════════════════════════════════ */
 function openModal(id){
-  if(id==='modal-peca'){ resetPecaForm(); }
-  if(id==='modal-entrada'){ document.getElementById('ent-data').value=new Date().toISOString().split('T')[0]; populateEntradaSelect(); }
-  document.getElementById(id).classList.add('show');
+  const el = document.getElementById(id);
+  if(el) el.classList.add('show');
 }
-function closeModal(id){ document.getElementById(id).classList.remove('show'); if(id==='modal-peca'){ closeModalScanner(); editingPecaId=null; } }
+function closeModal(id){ const el=document.getElementById(id); if(el) el.classList.remove('show'); }
 document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m){ closeModal(m.id); } }));
 
 /* ═══════════════════════════════════════════
    FOTO
 ═══════════════════════════════════════════ */
-function setCapture(){ document.getElementById('photo-file').setAttribute('capture','environment'); }
+function setCapture(){} // removido
 function onPhotoSelect(e){
   const file=e.target.files[0]; if(!file)return;
   const reader=new FileReader();
@@ -172,110 +173,12 @@ function clearPhoto(){
   document.getElementById('pz').innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Adicionar foto</span><div class="photo-overlay"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Trocar foto</span></div>';
   document.getElementById('btn-clear-photo').style.display='none';
 }
-function resetPecaForm(){
-  ['p-barcode','p-nome','p-cor'].forEach(i=>document.getElementById(i).value='');
-  ['p-cat','p-tam'].forEach(i=>document.getElementById(i).value='');
-  document.getElementById('p-preco').value=''; document.getElementById('p-qtd').value=1; document.getElementById('p-min').value=2;
-  document.getElementById('p-id').value=''; document.getElementById('modal-peca-title').textContent='Nova peça no estoque';
-  clearPhoto(); editingPecaId=null;
-  document.getElementById('modal-scanner-box').style.display='none';
-}
-
 /* ═══════════════════════════════════════════
    SCANNER — modal (cadastro de peça)
 ═══════════════════════════════════════════ */
-function openBarcodeScanner(){
-  document.getElementById('modal-scanner-box').style.display='block';
-  startModalScanner();
-}
-function closeModalScanner(){
-  document.getElementById('modal-scanner-box') && (document.getElementById('modal-scanner-box').style.display='none');
-  if(modalScannerStream){ modalScannerStream.getTracks().forEach(t=>t.stop()); modalScannerStream=null; }
-  if(modalScannerReader){ try{modalScannerReader.reset();}catch(e){} modalScannerReader=null; }
-  modalScannerActive=false;
-}
-function startModalScanner(){
-  const st=document.getElementById('modal-scan-st');
-  const video=document.getElementById('modal-scan-video');
-  st.textContent='Solicitando câmera…';
-  if(!navigator.mediaDevices){ st.textContent='Câmera indisponível'; return; }
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
-    .then(stream=>{ modalScannerStream=stream; video.srcObject=stream; video.play(); modalScannerActive=true; st.textContent='Aponte para o código'; runModalDecode(video); })
-    .catch(()=>{ st.textContent='Câmera indisponível — digite manualmente'; });
-}
-function runModalDecode(video){
-  if(!window.ZXing)return;
-  modalScannerReader=new ZXing.BrowserMultiFormatReader();
-  const canvas=document.createElement('canvas'); let last='',lastTs=0;
-  function tick(){
-    if(!modalScannerActive)return;
-    if(video.readyState>=video.HAVE_ENOUGH_DATA&&video.videoWidth>0){
-      canvas.width=video.videoWidth; canvas.height=video.videoHeight;
-      canvas.getContext('2d').drawImage(video,0,0);
-      modalScannerReader.decodeFromCanvas(canvas).then(r=>{
-        const c=r.getText(); const now=Date.now();
-        if(c&&(c!==last||now-lastTs>2000)){ last=c; lastTs=now;
-          document.getElementById('p-barcode').value=c;
-          document.getElementById('modal-scan-st').textContent='✓ '+c;
-          if(navigator.vibrate)navigator.vibrate(80);
-          closeModalScanner();
-        }
-      }).catch(()=>{});
-    }
-    if(modalScannerActive)requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-}
-
 /* ═══════════════════════════════════════════
    SCANNER — condicional
 ═══════════════════════════════════════════ */
-function toggleScanner(){
-  const box=document.getElementById('scanner-box');
-  if(box.style.display==='none'||!box.style.display){ box.style.display='block'; startScanner(); }
-  else closeScanner();
-}
-function closeScanner(){
-  const box=document.getElementById('scanner-box'); if(box) box.style.display='none';
-  if(scannerStream){ scannerStream.getTracks().forEach(t=>t.stop()); scannerStream=null; }
-  if(scannerReader){ try{scannerReader.reset();}catch(e){} scannerReader=null; }
-  scannerActive=false;
-}
-function startScanner(){
-  const st=document.getElementById('scan-st'); const video=document.getElementById('scan-video');
-  st.textContent='Solicitando câmera…';
-  if(!navigator.mediaDevices){ st.textContent='Câmera indisponível'; return; }
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
-    .then(stream=>{ scannerStream=stream; video.srcObject=stream; video.play(); scannerActive=true; st.textContent='Aponte para o código'; runDecode(video); })
-    .catch(()=>{ st.textContent='Câmera indisponível — use o campo manual'; video.style.display='none'; });
-}
-function runDecode(video){
-  if(!window.ZXing)return;
-  scannerReader=new ZXing.BrowserMultiFormatReader();
-  const canvas=document.createElement('canvas'); let last='',lastTs=0;
-  function tick(){
-    if(!scannerActive)return;
-    if(video.readyState>=video.HAVE_ENOUGH_DATA&&video.videoWidth>0){
-      canvas.width=video.videoWidth; canvas.height=video.videoHeight;
-      canvas.getContext('2d').drawImage(video,0,0);
-      scannerReader.decodeFromCanvas(canvas).then(r=>{
-        const c=r.getText(); const now=Date.now();
-        if(c&&(c!==last||now-lastTs>2500)){ last=c; lastTs=now;
-          document.getElementById('scan-st').textContent='✓ '+c;
-          if(navigator.vibrate)navigator.vibrate(100);
-          handleScannedCode(c);
-        }
-      }).catch(()=>{});
-    }
-    if(scannerActive)requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-}
-function processManual(){
-  const v=document.getElementById('manual-bc').value.trim(); if(!v){alert('Informe o código.');return;}
-  document.getElementById('manual-bc').value='';
-  handleScannedCode(v);
-}
 function handleScannedCode(code){
   document.getElementById('scan-notfound').style.display='none';
   const peca=db.pecas.find(p=>p.barcode&&p.barcode===code);
@@ -283,11 +186,11 @@ function handleScannedCode(code){
     pendingBarcode=code;
     document.getElementById('scan-notfound-code').textContent=code;
     document.getElementById('scan-notfound').style.display='flex';
-    closeScanner();
+    // closeScanner removido
     return;
   }
   openAddPecaModal(peca);
-  closeScanner();
+  // closeScanner removido
 }
 function openAddPecaModal(peca){
   const disp=getDisponivel(peca);
@@ -306,6 +209,79 @@ function openAddPecaModal(peca){
     </div>`;
   document.getElementById('modal-add-peca').classList.add('show');
 }
+
+/* ═══════════════════════════════════════════
+   LEITOR DE CÓDIGO DE BARRAS (USB/HID)
+   O leitor físico funciona como teclado:
+   digita o código e pressiona Enter.
+   focarLeitor() → coloca o foco no campo.
+   processarLeitor() → chamado pelo Enter.
+═══════════════════════════════════════════ */
+function focarLeitor(){
+  const el = document.getElementById('leitor-input');
+  if(!el) return;
+  el.focus();
+  el.select();
+  // Feedback visual
+  const status = document.getElementById('leitor-status');
+  if(status){ status.textContent = '🟢 Aguardando leitura…'; }
+}
+
+function processarLeitor(){
+  const el    = document.getElementById('leitor-input');
+  if(!el) return;
+  const code  = el.value.trim();
+  el.value    = '';
+  if(!code)   { el.focus(); return; }
+
+  const status = document.getElementById('leitor-status');
+  document.getElementById('scan-notfound').style.display = 'none';
+
+  // Busca a peça pelo código
+  const peca = db.pecas.find(p => p.barcode && p.barcode.trim() === code);
+  if(!peca){
+    document.getElementById('scan-notfound-code').textContent = code;
+    document.getElementById('scan-notfound').style.display = 'block';
+    if(status) status.textContent = '⚠️ Código não encontrado: ' + code;
+    if(navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    el.focus();
+    return;
+  }
+
+  if(status) status.textContent = '✓ ' + peca.nome;
+  if(navigator.vibrate) navigator.vibrate(60);
+
+  // Verifica disponibilidade
+  const disp = getDisponivel(peca);
+  if(disp <= 0){
+    if(status) status.textContent = '⚠️ Sem estoque: ' + peca.nome;
+    toast(`"${peca.nome}" sem estoque disponível.`, 'warn');
+    el.focus();
+    return;
+  }
+
+  // Adiciona diretamente à condicional (1 unidade por leitura)
+  const existente = pecasCondicional.find(x => x.pecaId === peca.id);
+  if(existente){
+    if(existente.qtd + 1 > disp){
+      toast(`Máximo disponível: ${disp} un. de "${peca.nome}"`, 'warn');
+      el.focus();
+      return;
+    }
+    existente.qtd += 1;
+    toast(`+1 → "${peca.nome}" (${existente.qtd} total)`, 'ok', 1800);
+  } else {
+    pecasCondicional.push({ pecaId: peca.id, qtd: 1 });
+    toast(`✓ "${peca.nome}" adicionada`, 'ok', 1800);
+  }
+
+  renderPecasCondicional();
+  el.focus(); // Mantém foco para próxima leitura
+}
+
+/* Mantém compatibilidade — handleScannedCode ainda usado pelo catálogo */
+function handleScannedCode(code){ processarLeitor(); }
+
 function confirmarAddPeca(){
   const pid=document.getElementById('map-pid').value;
   const qtd=parseInt(document.getElementById('map-qtd').value)||1;
@@ -325,138 +301,6 @@ function getDisponivel(peca){
     .reduce((a,c)=>{ const item=c.pecas&&c.pecas.find(x=>x.pecaId===peca.id); return a+(item?item.qtd:0); },0);
   return Math.max(0,(peca.qtd||0)-emCond);
 }
-function salvarPeca(){
-  const nome=document.getElementById('p-nome').value.trim(); if(!nome){alert('Informe o nome.');return;}
-  const barcode=document.getElementById('p-barcode').value.trim();
-  if(barcode){
-    const dup=db.pecas.find(p=>p.barcode===barcode&&p.id!==document.getElementById('p-id').value);
-    if(dup){alert('Já existe uma peça com esse código de barras: '+dup.nome);return;}
-  }
-  const id=document.getElementById('p-id').value||Date.now().toString();
-  const peca={ id, barcode, nome, cat:document.getElementById('p-cat').value, tam:document.getElementById('p-tam').value, preco:document.getElementById('p-preco').value, qtd:parseInt(document.getElementById('p-qtd').value)||0, min:parseInt(document.getElementById('p-min').value)||2, cor:document.getElementById('p-cor').value, foto:currentPhoto||null };
-  const idx=db.pecas.findIndex(p=>p.id===id);
-  if(idx>=0){
-    const old=db.pecas[idx];
-    if(peca.qtd!==old.qtd){
-      db.movimentos.push({id:Date.now().toString(),pecaId:id,tipo:'ajuste',qtd:peca.qtd-old.qtd,data:new Date().toISOString().split('T')[0],obs:'Ajuste manual'});
-    }
-    db.pecas[idx]=peca;
-  } else {
-    db.pecas.push(peca);
-    if(peca.qtd>0) db.movimentos.push({id:Date.now().toString(),pecaId:id,tipo:'entrada',qtd:peca.qtd,data:new Date().toISOString().split('T')[0],obs:'Cadastro inicial'});
-  }
-  save(); closeModal('modal-peca'); renderEstoque();
-  // fill pending barcode in condicional
-  if(pendingBarcode&&peca.barcode===pendingBarcode){ pendingBarcode=null; document.getElementById('scan-notfound').style.display='none'; openAddPecaModal(peca); }
-}
-function editarPeca(id){
-  const p=db.pecas.find(x=>x.id===id); if(!p)return;
-  resetPecaForm(); editingPecaId=id;
-  document.getElementById('p-id').value=p.id;
-  document.getElementById('p-barcode').value=p.barcode||'';
-  document.getElementById('p-nome').value=p.nome;
-  document.getElementById('p-cat').value=p.cat||'';
-  document.getElementById('p-tam').value=p.tam||'';
-  document.getElementById('p-preco').value=p.preco||'';
-  document.getElementById('p-qtd').value=p.qtd||0;
-  document.getElementById('p-min').value=p.min||2;
-  document.getElementById('p-cor').value=p.cor||'';
-  document.getElementById('modal-peca-title').textContent='Editar peça';
-  if(p.foto){
-    currentPhoto=p.foto;
-    const pz=document.getElementById('pz');
-    pz.innerHTML=`<img src="${p.foto}" alt="foto"><div class="photo-overlay"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Trocar</span></div>`;
-    document.getElementById('btn-clear-photo').style.display='';
-  }
-  document.getElementById('modal-peca').classList.add('show');
-}
-function salvarEntrada(){
-  const pid=document.getElementById('ent-peca').value; if(!pid){alert('Selecione a peça.');return;}
-  const qtd=parseInt(document.getElementById('ent-qtd').value)||0; if(qtd<=0){alert('Quantidade inválida.');return;}
-  const peca=db.pecas.find(p=>p.id===pid); if(!peca)return;
-  peca.qtd=(peca.qtd||0)+qtd;
-  db.movimentos.push({id:Date.now().toString(),pecaId:pid,tipo:'entrada',qtd,data:document.getElementById('ent-data').value,obs:document.getElementById('ent-obs').value});
-  save(); closeModal('modal-entrada'); renderEstoque(); renderDashboard();
-}
-function estoqueTab(tab,el){
-  currentTab=tab;
-  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('on')); el.classList.add('on');
-  ['grid','tabela','historico'].forEach(t=>document.getElementById('estoque-'+t).style.display=t===tab?'':'none');
-  renderEstoque();
-}
-function renderEstoque(){
-  const q=(document.getElementById('estoque-search').value||'').toLowerCase();
-  const pecas=db.pecas.filter(p=>!q||p.nome.toLowerCase().includes(q)||(p.barcode&&p.barcode.includes(q))||(p.cat&&p.cat.toLowerCase().includes(q)));
-
-  if(currentTab==='grid'){
-    const el=document.getElementById('estoque-grid');
-    if(!pecas.length){el.innerHTML='<div class="empty">Nenhuma peça cadastrada ainda.</div>';return;}
-    el.innerHTML=`<div class="prod-grid">${pecas.map(p=>{
-      const disp=getDisponivel(p); const max=Math.max(p.qtd,1);
-      const cls=disp===0?'zero':disp<=p.min?'low':'';
-      const barCls=disp===0?'zero':disp<=p.min?'low':'';
-      return `<div class="prod-card" onclick="editarPeca('${p.id}')">
-        ${p.foto?`<div class="prod-img"><img src="${p.foto}" alt="${p.nome}" loading="lazy"></div>`:
-        `<div class="prod-img-placeholder"><svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24" opacity=".35"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Sem foto</span></div>`}
-        <div class="prod-body">
-          <div class="prod-name" title="${p.nome}">${p.nome}</div>
-          <div class="prod-meta">${[p.cat,p.tam,p.cor].filter(Boolean).join(' · ')||'—'}</div>
-          <div class="prod-stock">
-            <span class="stock-num ${cls}">${disp} disp.</span>
-            <div class="stock-bar-wrap"><div class="stock-bar ${barCls}" style="width:${Math.round(Math.min(100,disp/max*100))}%"></div></div>
-          </div>
-          ${p.preco?`<div style="font-size:12px;color:var(--text2);margin-top:4px;">${fmt(p.preco)}</div>`:''}
-        </div>
-      </div>`;
-    }).join('')}</div>`;
-  }
-
-  if(currentTab==='tabela'){
-    const el=document.getElementById('estoque-tabela');
-    if(!pecas.length){el.innerHTML='<div class="empty">Nenhuma peça encontrada.</div>';return;}
-    el.innerHTML=`<div class="card-flush"><table class="stk-table">
-      <thead><tr><th></th><th>Nome</th><th>Código</th><th>Cat.</th><th>Tam.</th><th>Preço</th><th>Total</th><th>Disp.</th><th>Cond.</th></tr></thead>
-      <tbody>${pecas.map(p=>{
-        const disp=getDisponivel(p);
-        const emCond=p.qtd-disp;
-        const cls=disp===0?'color:#991B1B;font-weight:500':disp<=p.min?'color:#B45309;font-weight:500':'';
-        return `<tr style="cursor:pointer;" onclick="editarPeca('${p.id}')">
-          <td><div class="stk-photo">${p.foto?`<img src="${p.foto}" alt="" loading="lazy">`:`<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" opacity=".4"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`}</div></td>
-          <td style="font-weight:500;">${p.nome}</td>
-          <td style="font-family:'DM Mono',monospace;font-size:12px;">${p.barcode||'—'}</td>
-          <td>${p.cat||'—'}</td><td>${p.tam||'—'}</td>
-          <td>${p.preco?fmt(p.preco):'—'}</td>
-          <td>${p.qtd||0}</td>
-          <td style="${cls}">${disp}</td>
-          <td>${emCond>0?`<span class="badge bg-amber">${emCond}</span>`:'—'}</td>
-        </tr>`;
-      }).join('')}</tbody>
-    </table></div>`;
-  }
-
-  if(currentTab==='historico'){
-    const el=document.getElementById('estoque-historico');
-    const movs=db.movimentos.slice().reverse();
-    if(!movs.length){el.innerHTML='<div class="empty">Nenhuma movimentação registrada.</div>';return;}
-    el.innerHTML=`<div class="card-flush" style="padding:0 4px;">${movs.map(m=>{
-      const p=db.pecas.find(x=>x.id===m.pecaId);
-      const tipoMap={entrada:'Entrada',saida:'Saída (condicional)',devolucao:'Devolução',venda:'Venda',ajuste:'Ajuste'};
-      const clsMap={entrada:'bg-green',saida:'bg-amber',devolucao:'bg-blue',venda:'bg-green',ajuste:'bg-gray'};
-      return `<div class="hist-item" style="padding:10px 16px;">
-        <div>
-          <div style="font-size:12px;color:var(--text3);">${m.data||''}</div>
-          <div style="font-size:14px;font-weight:500;">${p?p.nome:'Peça removida'}</div>
-          <div style="font-size:13px;color:var(--text2);">${m.obs||''}</div>
-        </div>
-        <div style="text-align:right;flex-shrink:0;">
-          <span class="badge ${clsMap[m.tipo]||'bg-gray'}">${tipoMap[m.tipo]||m.tipo}</span>
-          <div style="font-size:14px;font-weight:500;margin-top:4px;">${m.qtd>0?'+':''} ${m.qtd} un.</div>
-        </div>
-      </div>`;
-    }).join('')}</div>`;
-  }
-}
-
 /* ═══════════════════════════════════════════
    CLIENTES
 ═══════════════════════════════════════════ */
@@ -738,22 +582,16 @@ function renderDashboard(){
   const abertas=db.condicionais.filter(c=>c.status==='aberta');
   const totalEnv=db.condicionais.reduce((a,c)=>a+(c.pecas?c.pecas.reduce((b,p)=>b+p.qtd,0):0),0);
   const totalComp=db.condicionais.reduce((a,c)=>a+(c.ficaram?c.ficaram.split('\n').filter(Boolean).length:0),0);
-  const pecasBaixas=db.pecas.filter(p=>getDisponivel(p)<=p.min&&p.min>0);
   const taxa=totalEnv>0?Math.round(totalComp/totalEnv*100):null;
+  const abertas_count=db.condicionais.filter(c=>c.status==='aberta').length;
 
   document.getElementById('dash-metrics').innerHTML=`
-    <div class="met"><div class="met-label">Clientes</div><div class="met-value">${db.clientes.length}</div></div>
+    <div class="met"><div class="met-label">Minhas clientes</div><div class="met-value">${db.clientes.length}</div></div>
     <div class="met"><div class="met-label">Peças no catálogo</div><div class="met-value">${db.pecas.length}</div></div>
-    <div class="met${pecasBaixas.length?' warn':''}"><div class="met-label">Estoque crítico</div><div class="met-value">${pecasBaixas.length}</div><div class="met-sub">${pecasBaixas.length?'peça'+( pecasBaixas.length!==1?'s':'')+' com baixo estoque':'tudo ok'}</div></div>
+    <div class="met"><div class="met-label">Condicionais abertas</div><div class="met-value">${abertas_count}</div></div>
     <div class="met"><div class="met-label">Taxa de compra</div><div class="met-value">${taxa!==null?taxa+'%':'—'}</div></div>`;
 
-  // alerts
-  const alertEl=document.getElementById('dash-alerts');
-  const zeros=db.pecas.filter(p=>getDisponivel(p)===0&&p.qtd>0);
-  let alerts='';
-  if(zeros.length) alerts+=`<div class="alert alert-red"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg> ${zeros.length} peça${zeros.length!==1?'s':''} completamente em condicional (sem unidades disponíveis).</div>`;
-  if(pecasBaixas.filter(p=>getDisponivel(p)>0).length) alerts+=`<div class="alert alert-warn"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg> ${pecasBaixas.filter(p=>getDisponivel(p)>0).length} peça${pecasBaixas.filter(p=>getDisponivel(p)>0).length!==1?'s':''} com estoque abaixo do mínimo.</div>`;
-  alertEl.innerHTML=alerts;
+  document.getElementById('dash-alerts').innerHTML='';
 
   // condicionais abertas
   const abEl=document.getElementById('dash-abertas');
@@ -1164,3 +1002,5 @@ if (_session) {
 
 // Notificações
 initNotifBadge('vendedora', 'notif-badge');
+
+function closeScanner(){} // stub — câmera removida

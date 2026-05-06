@@ -357,3 +357,27 @@ textarea { resize: vertical; }
 /* Melhor feedback em hover/tap */
 .btn:active, .row:active { transform: scale(0.98); }
 .tab:active { transform: scale(0.97); }
+
+/* ─── LEITOR DE CÓDIGO DE BARRAS (USB/HID) ─── */
+#leitor-box .leitor-header {
+  background: var(--surface2);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 0.5px solid var(--border);
+}
+#leitor-input {
+  font-family: 'DM Mono', monospace;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+#leitor-input:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(26,140,101,0.12);
+}
+#leitor-status {
+  font-size: 12px;
+  color: var(--text3);
+  transition: color 0.2s;
+}

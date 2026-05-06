@@ -18,7 +18,6 @@
 <nav class="topbar">
   <span class="brand">Cond<em>icional</em></span>
   <button class="nb on" onclick="go('dashboard')">Painel</button>
-  <button class="nb" onclick="go('estoque')">Estoque</button>
   <button class="nb" onclick="go('clientes')">Clientes</button>
   <button class="nb" onclick="go('condicional')">+ Nova</button>
   <button class="nb" onclick="go('gerenciar')">Condicionais</button>
@@ -48,32 +47,6 @@
       <div class="card-flush" style="padding:0 4px"><div id="dash-critico"><div class="empty">Tudo ok</div></div></div>
     </div>
   </div>
-</div>
-
-<!-- ══════════ ESTOQUE ══════════ -->
-<div id="s-estoque" class="screen">
-  <div class="hrow">
-    <p class="pg-title">Estoque</p>
-    <div style="display:flex;gap:8px">
-      <button class="btn btn-sm" onclick="openModal('modal-entrada')">+ Entrada</button>
-      <button class="btn btn-p btn-sm" onclick="openModal('modal-peca')">+ Nova peça</button>
-    </div>
-  </div>
-
-  <div class="tabs">
-    <div class="tab on" onclick="estoqueTab('grid',this)">Catálogo</div>
-    <div class="tab" onclick="estoqueTab('tabela',this)">Tabela</div>
-    <div class="tab" onclick="estoqueTab('historico',this)">Movimentações</div>
-  </div>
-
-  <div class="search-wrap">
-    <svg class="search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-    <input type="search" id="estoque-search" placeholder="Buscar por nome, código, categoria…" oninput="renderEstoque()">
-  </div>
-
-  <div id="estoque-grid"></div>
-  <div id="estoque-tabela" style="display:none"></div>
-  <div id="estoque-historico" style="display:none"></div>
 </div>
 
 <!-- ══════════ CLIENTES ══════════ -->
@@ -116,40 +89,41 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           Catálogo
         </button>
-        <button class="btn btn-g btn-sm" onclick="toggleScanner()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3M18 21h3M12 3v3M12 9v3M12 15v3M3 12h3M9 12h3"/></svg>
-          Escanear
+        <button class="btn btn-g btn-sm" onclick="focarLeitor()" title="Ativar leitor de código de barras">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14"/></svg>
+          Leitor
         </button>
       </div>
     </div>
 
-    <!-- scanner inline -->
-    <div id="scanner-box" style="display:none;">
-      <div class="scan-wrap">
-        <div class="scan-topbar">
-          <span class="scan-topbar-title">Leitor de código</span>
-          <span class="scan-status" id="scan-st">Aguardando câmera…</span>
+    <!-- leitor de código de barras (USB/HID) -->
+    <div id="leitor-box" style="margin-bottom:12px;">
+      <div style="border:0.5px solid var(--border2);border-radius:12px;overflow:hidden;">
+        <div style="background:var(--surface2);padding:8px 14px;display:flex;align-items:center;gap:10px;border-bottom:0.5px solid var(--border);">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14"/></svg>
+          <span style="font-size:13px;font-weight:500;">Leitor de código de barras</span>
+          <span id="leitor-status" style="font-size:12px;color:var(--text3);margin-left:auto;">Aguardando leitura…</span>
         </div>
-        <div id="scan-viewport">
-          <video id="scan-video" autoplay muted playsinline></video>
-          <div class="scan-line"></div>
-          <div class="scan-corners"><div class="sc tl"></div><div class="sc tr"></div><div class="sc bl"></div><div class="sc br"></div></div>
-        </div>
-        <div class="scan-bottom">
-          <p style="font-size:13px;color:var(--text2);margin-bottom:8px;">Ou insira o código manualmente:</p>
-          <div class="mrow">
-            <input type="text" id="manual-bc" placeholder="Ex: 7891234567890" autocomplete="off">
-            <button class="btn btn-p btn-sm" onclick="processManual()">Buscar</button>
+        <div style="padding:12px 14px;">
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="leitor-input"
+              placeholder="Bipe ou digite o código e pressione Enter"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+              style="flex:1;margin:0;font-family:'DM Mono',monospace;font-size:14px;"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();processarLeitor();}">
+            <button class="btn btn-p btn-sm" onclick="processarLeitor()">Buscar</button>
           </div>
+          <p style="font-size:12px;color:var(--text3);margin-top:6px;">
+            Bipe a etiqueta com o leitor ou digite o código manualmente
+          </p>
         </div>
       </div>
-      <button class="btn btn-sm" style="margin-bottom:14px;" onclick="closeScanner()">Fechar scanner</button>
     </div>
 
-    <!-- resultado de scan não encontrado -->
+        <!-- resultado de scan não encontrado -->
     <div id="scan-notfound" style="display:none;" class="alert alert-warn">
-      Peça com código <strong id="scan-notfound-code"></strong> não encontrada no estoque.
-      <button class="btn btn-xs btn-sm" style="margin-left:auto;" onclick="openModal('modal-peca')">Cadastrar agora</button>
+      ⚠️ Código <strong id="scan-notfound-code"></strong> não encontrado no estoque.
+      Solicite ao administrador que cadastre esta peça.
     </div>
 
     <div id="c-pecas-lista" style="margin-bottom:10px;"></div>
@@ -237,100 +211,6 @@
 </div>
 
 <!-- ══════════ MODAL: NOVA PEÇA / EDITAR ══════════ -->
-<div class="modal-bg" id="modal-peca">
-  <div class="modal">
-    <div class="modal-title" id="modal-peca-title">Nova peça no estoque</div>
-
-    <!-- foto -->
-    <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:16px;">
-      <div>
-        <label>Foto da peça</label>
-        <div class="photo-zone" id="pz" onclick="document.getElementById('photo-file').click()">
-          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>Adicionar foto</span>
-          <div class="photo-overlay">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span>Trocar foto</span>
-          </div>
-        </div>
-        <input type="file" id="photo-file" class="photo-input" accept="image/*" capture="environment" onchange="onPhotoSelect(event)">
-        <div class="photo-actions">
-          <button class="btn btn-xs" onclick="document.getElementById('photo-file').removeAttribute('capture');document.getElementById('photo-file').click()">Upload</button>
-          <button class="btn btn-xs" onclick="setCapture();document.getElementById('photo-file').click()">Câmera</button>
-          <button class="btn btn-xs" onclick="clearPhoto()" id="btn-clear-photo" style="display:none">Remover</button>
-        </div>
-      </div>
-      <div style="flex:1">
-        <label>Código de barras</label>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="p-barcode" placeholder="Ex: 7891234567890" style="font-family:'DM Mono',monospace;margin-bottom:0;flex:1">
-          <button class="btn btn-sm btn-g" onclick="openBarcodeScanner()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><path d="M21 16h-3v3M18 21h3M12 3v3M12 9v3M12 15v3M3 12h3M9 12h3"/></svg>
-          </button>
-        </div>
-        <!-- mini scanner for barcode in product form -->
-        <div id="modal-scanner-box" style="display:none;margin-top:8px;">
-          <div class="scan-wrap">
-            <div class="scan-topbar" style="padding:8px 12px;">
-              <span class="scan-topbar-title" style="font-size:13px;">Escanear código</span>
-              <span class="scan-status" id="modal-scan-st">…</span>
-            </div>
-            <div id="modal-scan-viewport" style="height:160px;background:#0e0e0e;position:relative;">
-              <video id="modal-scan-video" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
-              <div class="scan-line"></div>
-              <div class="scan-corners"><div class="sc tl"></div><div class="sc tr"></div><div class="sc bl"></div><div class="sc br"></div></div>
-            </div>
-          </div>
-          <button class="btn btn-xs" onclick="closeModalScanner()" style="margin-top:6px;margin-bottom:8px;">Fechar</button>
-        </div>
-        <div style="margin-top:8px;">
-          <label>Nome da peça</label>
-          <input type="text" id="p-nome" placeholder="Ex: Blusa floral manga longa" style="margin-bottom:0;">
-        </div>
-      </div>
-    </div>
-
-    <div class="frow">
-      <div><label>Categoria / estilo</label>
-        <select id="p-cat"><option value="">—</option><option>Casual</option><option>Social</option><option>Festa</option><option>Trabalho</option><option>Esporte</option><option>Boho</option><option>Minimalista</option><option>Plus size</option></select>
-      </div>
-      <div><label>Preço de venda (R$)</label><input type="number" id="p-preco" placeholder="0,00" min="0" step="0.01"></div>
-    </div>
-    <div class="frow3">
-      <div><label>Tamanho</label>
-        <select id="p-tam"><option value="">—</option><option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XGG</option><option>Único</option><option>34</option><option>36</option><option>38</option><option>40</option><option>42</option><option>44</option><option>46</option><option>48</option></select>
-      </div>
-      <div><label>Quantidade em estoque</label><input type="number" id="p-qtd" value="1" min="0" step="1"></div>
-      <div><label>Mínimo (alerta baixo)</label><input type="number" id="p-min" value="2" min="0" step="1"></div>
-    </div>
-    <label>Cor / descrição adicional</label>
-    <input type="text" id="p-cor" placeholder="Ex: Rosê, floral estampado">
-    <input type="hidden" id="p-id">
-    <div class="modal-footer">
-      <button class="btn btn-p" onclick="salvarPeca()">Salvar peça</button>
-      <button class="btn" onclick="closeModal('modal-peca')">Cancelar</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══════════ MODAL: ENTRADA DE ESTOQUE ══════════ -->
-<div class="modal-bg" id="modal-entrada">
-  <div class="modal">
-    <div class="modal-title">Entrada de estoque</div>
-    <label>Peça</label>
-    <select id="ent-peca" style="margin-bottom:14px;"><option value="">Selecione</option></select>
-    <div class="frow">
-      <div><label>Quantidade a adicionar</label><input type="number" id="ent-qtd" value="1" min="1"></div>
-      <div><label>Data da entrada</label><input type="date" id="ent-data"></div>
-    </div>
-    <label>Observação (opcional)</label>
-    <input type="text" id="ent-obs" placeholder="Ex: Compra de fornecedor, devolução…">
-    <div class="modal-footer">
-      <button class="btn btn-p" onclick="salvarEntrada()">Confirmar entrada</button>
-      <button class="btn" onclick="closeModal('modal-entrada')">Cancelar</button>
-    </div>
-  </div>
-</div>
 
 <!-- ══════════ MODAL: CLIENTE ══════════ -->
 <div class="modal-bg" id="modal-cliente">
@@ -459,9 +339,7 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
 
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
 <script src="utils.js"></script>
 <script src="app.js"></script>
 <script>
